@@ -1,3 +1,4 @@
+import { StatusBadge } from "../components/RunStatus";
 import { ActionIcon, Badge, Button, Group, Menu, Modal, Paper, Stack, Table, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconDots, IconPlus } from "@tabler/icons-react";
@@ -10,7 +11,6 @@ import { Page } from "../components/Page";
 import { useFormatTime } from "../lib/hooks";
 
 type W = components["schemas"]["WorkflowOut"];
-const STATUS: Record<string, string> = { active: "green", draft: "gray", archived: "orange" };
 
 export function WorkflowsPage() {
   const qc = useQueryClient();
@@ -56,8 +56,8 @@ export function WorkflowsPage() {
             {list.data?.map((w) => (
               <Table.Tr key={w.id}>
                 <Table.Td><Text component={Link} to={`/workflows/${w.id}`} fw={500} c="brand.8">{w.name}</Text></Table.Td>
-                <Table.Td><Group gap={6}><Badge variant="light" color={STATUS[w.status]}>{w.status}</Badge>
-                  {w.has_unpublished_changes && w.live_version_number && <Badge variant="outline" color="gray" size="sm">unpublished changes</Badge>}</Group></Table.Td>
+                <Table.Td><Group gap={6}><StatusBadge status={w.status} />
+                  {w.has_unpublished_changes && w.live_version_number && <Badge color="yellow">Unpublished changes</Badge>}</Group></Table.Td>
                 <Table.Td>{w.live_version_number ? `v${w.live_version_number}` : "—"}</Table.Td>
                 <Table.Td>{fmt(w.updated_at)}</Table.Td>
                 <Table.Td>

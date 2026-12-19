@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, List, Modal, Paper, ScrollArea, Stack, Text, Textarea, TextInput } from "@mantine/core";
+import { Alert, Badge, Button, Group, List, Modal, Paper, ScrollArea, Stack, Text, Textarea, TextInput, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
@@ -66,7 +66,7 @@ export function AiAssistantPage() {
               {session?.messages.length === 0 && (
                 <Stack gap="xs">
                   <Text size="sm" c="dimmed">Try one of these, or write your own:</Text>
-                  {EXAMPLES.map((e) => <Paper key={e} withBorder p="xs" style={{ cursor: "pointer" }} onClick={() => setText(e)}><Text size="sm">{e}</Text></Paper>)}
+                  {EXAMPLES.map((e) => <UnstyledButton key={e} className="example-prompt" onClick={() => setText(e)}><Text size="sm">{e}</Text></UnstyledButton>)}
                 </Stack>
               )}
               {session?.messages.map((m, i) => (
