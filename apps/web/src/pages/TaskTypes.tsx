@@ -1,4 +1,5 @@
-import { ActionIcon, Badge, Button, Checkbox, Group, Modal, Paper, Select, Stack, Table, TagsInput, Text, TextInput } from "@mantine/core";
+import { StatusBadge } from "../components/RunStatus";
+import { ActionIcon, Button, Checkbox, Group, Modal, Paper, Select, Stack, Table, TagsInput, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,8 +46,8 @@ export function TaskTypesPage() {
             {list.data?.map((t) => (
               <Table.Tr key={t.id}>
                 <Table.Td fw={500}>{t.name}</Table.Td>
-                <Table.Td><Group gap={4}>{t.fields.map((f) => <Badge key={f.key} variant="outline" color="gray" size="sm">{f.label}: {f.type}{f.required ? " *" : ""}</Badge>)}</Group></Table.Td>
-                <Table.Td>{t.archived ? <Badge color="gray">archived</Badge> : <Badge color="green" variant="light">active</Badge>}</Table.Td>
+                <Table.Td><Text size="sm" c="dimmed">{t.fields.map((f) => `${f.label}${f.required ? " *" : ""}`).join(", ") || "No fields"}</Text></Table.Td>
+                <Table.Td><StatusBadge status={t.archived ? "archived" : "active"} /></Table.Td>
                 <Table.Td><Group gap="xs" justify="flex-end">
                   <Button size="xs" variant="default" onClick={() => setEditing({ id: t.id, name: t.name, fields: t.fields as Field[] })}>Edit</Button>
                   {!t.archived && <Button size="xs" variant="subtle" color="gray" onClick={() => archive.mutate(t.id)}>Archive</Button>}

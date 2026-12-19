@@ -1,4 +1,5 @@
-import { Alert, Badge, Button, Code, CopyButton, Group, Modal, Paper, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { StatusBadge } from "../components/RunStatus";
+import { Alert, Button, Code, CopyButton, Group, Modal, Paper, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -44,7 +45,7 @@ export function SettingsPage() {
   return (
     <Page title="Settings" subtitle="Organisation-wide configuration">
       <Paper p="md">
-        <Title order={5} mb="sm">General</Title>
+        <Title order={3} mb="sm">General</Title>
         <Group align="flex-end">
           <Select label="Timezone" description="All times in the app are shown in this timezone" data={TZS} searchable value={tz} onChange={setTz} w={320} />
           <Button onClick={() => saveTz.mutate()} loading={saveTz.isPending} disabled={!tz || tz === settings.data?.timezone}>Save</Button>
@@ -52,12 +53,12 @@ export function SettingsPage() {
         <Text size="sm" mt="md">Trigger rate limit: <b>{settings.data?.rate_limit_per_min ?? "…"}</b> requests per minute <Text span c="dimmed">(set by the platform admin)</Text></Text>
       </Paper>
       <Paper p="md">
-        <Title order={5} mb="xs">Webhook signing secret</Title>
+        <Title order={3} mb="xs">Webhook signing secret</Title>
         <Text size="sm" c="dimmed" mb="sm">Callers sign trigger requests with this secret (HMAC-SHA256). The value is shown only once after rotation; the previous value keeps working for 24 hours.</Text>
         <Button variant="default" onClick={() => rotate.mutate()} loading={rotate.isPending}>Rotate signing secret</Button>
       </Paper>
       <Paper p="md">
-        <Title order={5} mb="xs">Outbound credentials</Title>
+        <Title order={3} mb="xs">Outbound credentials</Title>
         <Text size="sm" c="dimmed" mb="sm">Use in webhook headers as <Code>{"{{secrets.name}}"}</Code>. Values are encrypted and never shown again.</Text>
         <Group align="flex-end" mb="sm">
           <TextInput label="Name" placeholder="crm_api_key" value={credName} onChange={(e) => setCredName(e.currentTarget.value)} />
@@ -72,7 +73,7 @@ export function SettingsPage() {
                 <Table.Td className="mono">{s.name}</Table.Td>
                 <Table.Td>{s.purpose.replace("_", " ")}</Table.Td>
                 <Table.Td>{fmt(s.rotated_at ?? s.created_at)}</Table.Td>
-                <Table.Td>{s.revoked_at ? <Badge color="gray" variant="light">Revoked</Badge> : <Badge color="green" variant="light">Active</Badge>}</Table.Td>
+                <Table.Td><StatusBadge status={s.revoked_at ? "revoked" : "active"} /></Table.Td>
                 <Table.Td>{s.purpose === "credential" && !s.revoked_at && <Button size="xs" variant="subtle" color="red" onClick={() => revoke.mutate(s.name)}>Revoke</Button>}</Table.Td>
               </Table.Tr>
             ))}

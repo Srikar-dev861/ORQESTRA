@@ -29,13 +29,13 @@ export function LoginPage({ audience }: { audience: "tenant" | "platform" }) {
   });
 
   return (
-    <Center mih="100vh" bg="#f1f5f9">
-      <Paper p="xl" w={380} shadow="xs">
+    <Center mih="100vh" bg="var(--bg-canvas)">
+      <Paper p="xl" w={400} maw="calc(100vw - 32px)">
         <form onSubmit={submit}>
           <Stack>
             <div>
               <Title order={3}>{platform ? "Platform sign in" : "Sign in"}</Title>
-              <Text size="sm" c="dimmed">{platform ? "Super admin console" : "MINT Workflow Engine"}</Text>
+              <Text size="sm" c="dimmed">{platform ? "Super admin console" : "ORQESTRA workflow automation"}</Text>
             </div>
             {err && <Alert color="red" variant="light">{err}</Alert>}
             {!platform && <TextInput label="Organisation" placeholder="acme" required {...form.getInputProps("org_slug")} />}
