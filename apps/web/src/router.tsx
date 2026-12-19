@@ -10,7 +10,7 @@ import { TasksPage } from "./pages/Tasks";
 import { TaskFormPage } from "./pages/TaskForm";
 import { TaskTypesPage } from "./pages/TaskTypes";
 import { LoginPage } from "./pages/Login";
-import { Placeholder } from "./pages/Placeholder";
+import { AiAssistantPage } from "./pages/AiAssistant";
 import { PlatformTenantsPage } from "./pages/PlatformTenants";
 import { SettingsPage } from "./pages/Settings";
 import { UsersPage } from "./pages/Users";
@@ -43,7 +43,7 @@ export const router = createBrowserRouter([
       { path: "runs/:id", element: <RunDetailPage /> },
       { path: "tasks", element: <TasksPage /> },
       { path: "tasks/:id", element: <TaskFormPage /> },
-      { path: "ai", element: <Placeholder title="AI assistant" /> },
+      { path: "ai", element: <AiAssistantPage /> },
       { path: "task-types", element: <TaskTypesPage /> },
       { path: "users", element: <UsersPage /> },
       { path: "audit", element: <AuditPage /> },
