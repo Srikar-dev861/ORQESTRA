@@ -47,6 +47,14 @@ services:
     depends_on:
       api: {condition: service_started}
 
+  web:
+    build: ./apps/web
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports: ["5173:5173"]
+    depends_on:
+      api: {condition: service_started}
+
 volumes:
   pgdata:
   redisdata:

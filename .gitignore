@@ -8,3 +8,4 @@ dist/
 *.zip
 apps/web/.vite/
 apps/api/demo-secrets.json
+apps/web/tsconfig.tsbuildinfo
