@@ -17,9 +17,12 @@ Copy-Item .env.example .env
 docker compose up --build -d
 docker compose exec api python -m app.seed --with-runs
 docker compose exec api cat demo-secrets.json   # trigger URLs and signing secrets for the demo
+docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json   # copy it out for the trigger example below
 ```
 
 Then open http://localhost:5173.
+
+If Compose says a port is already allocated, set `API_PORT`, `WEB_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env` (for example `API_PORT=8001`) and run `docker compose up -d` again. With a different `API_PORT`, use that port in the trigger URLs from `demo-secrets.json` when you send triggers from Windows.
 
 | Who | Where | Login |
 |---|---|---|
