@@ -77,7 +77,7 @@ uv run pytest -q          # unit tests always run; integration tests need the AP
 
 ```
 ............................................................             [100%]
-61 passed in 9.38s
+61 passed in 9.79s
 ```
 
 | File | Covers |
