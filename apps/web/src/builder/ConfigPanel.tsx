@@ -37,7 +37,7 @@ function VarInput({ label, value, onChange, vars, error, placeholder, descriptio
       classNames={{ input: "mono" }}
       rightSection={vars.length > 0 && (
         <Menu position="bottom-end" withinPortal>
-          <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label="Insert variable"><IconBraces size={16} /></ActionIcon></Menu.Target>
+          <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label="Insert variable"><IconBraces size={16} stroke={1.75} /></ActionIcon></Menu.Target>
           <Menu.Dropdown mah={260} style={{ overflow: "auto" }}>
             {vars.map((v) => <Menu.Item key={v} className="mono" onClick={() => onChange((value ?? "") + v)}>{v}</Menu.Item>)}
           </Menu.Dropdown>
@@ -97,7 +97,7 @@ export function ConfigPanel({ node, allNodes, issues, triggerUrl, onChange, onDe
         <>
           <SegmentedControl value={c.logic ?? "and"} onChange={(v) => set({ logic: v })} data={[{ value: "and", label: "All rules (AND)" }, { value: "or", label: "Any rule (OR)" }]} />
           {(c.rules ?? []).map((r: any, i: number) => (
-            <Stack key={i} gap={4} p="xs" style={{ border: "1px solid #e2e8f0", borderRadius: 4 }}>
+            <Stack key={i} gap={4} className="divided-row">
               <VarInput label={`Rule ${i + 1}: value`} value={r.left} vars={vars} error={fieldErr(`rules.${i}.left`)}
                 onChange={(v) => set({ rules: c.rules.map((x: any, j: number) => (j === i ? { ...x, left: v } : x)) })} />
               <Group gap="xs" align="flex-end" wrap="nowrap">
@@ -108,11 +108,11 @@ export function ConfigPanel({ node, allNodes, issues, triggerUrl, onChange, onDe
                     onChange={(e) => set({ rules: c.rules.map((x: any, j: number) => (j === i ? { ...x, right: e.currentTarget.value } : x)) })} />
                 )}
                 <ActionIcon variant="subtle" color="gray" disabled={c.rules.length <= 1} aria-label="Remove rule" mb={6}
-                  onClick={() => set({ rules: c.rules.filter((_: any, j: number) => j !== i) })}><IconTrash size={14} /></ActionIcon>
+                  onClick={() => set({ rules: c.rules.filter((_: any, j: number) => j !== i) })}><IconTrash size={14} stroke={1.75} /></ActionIcon>
               </Group>
             </Stack>
           ))}
-          <Button variant="default" size="xs" leftSection={<IconPlus size={14} />} onClick={() => set({ rules: [...(c.rules ?? []), { left: "", op: "==", right: "" }] })}>Add rule</Button>
+          <Button variant="default" size="xs" leftSection={<IconPlus size={14} stroke={1.75} />} onClick={() => set({ rules: [...(c.rules ?? []), { left: "", op: "==", right: "" }] })}>Add rule</Button>
         </>
       )}
 
@@ -133,10 +133,10 @@ export function ConfigPanel({ node, allNodes, issues, triggerUrl, onChange, onDe
               <TextInput placeholder="Value or {{secrets.name}}" value={String(v)} classNames={{ input: "mono" }} style={{ flex: 1 }} error={fieldErr(`headers.${k}`)}
                 onChange={(e) => set({ headers: { ...c.headers, [k]: e.currentTarget.value } })} />
               <ActionIcon variant="subtle" color="gray" mt={6} aria-label="Remove header"
-                onClick={() => { const h = { ...c.headers }; delete h[k]; set({ headers: h }); }}><IconTrash size={14} /></ActionIcon>
+                onClick={() => { const h = { ...c.headers }; delete h[k]; set({ headers: h }); }}><IconTrash size={14} stroke={1.75} /></ActionIcon>
             </Group>
           ))}
-          <Button variant="default" size="xs" leftSection={<IconPlus size={14} />} onClick={() => set({ headers: { ...(c.headers ?? {}), [`X-Header-${Object.keys(c.headers ?? {}).length + 1}`]: "" } })}>Add header</Button>
+          <Button variant="default" size="xs" leftSection={<IconPlus size={14} stroke={1.75} />} onClick={() => set({ headers: { ...(c.headers ?? {}), [`X-Header-${Object.keys(c.headers ?? {}).length + 1}`]: "" } })}>Add header</Button>
           <JsonArea label="Body" description="JSON or text; strings may contain {{templates}}" value={c.body} onChange={(v) => set({ body: v })} />
           {fieldErr("body") && <Text c="red" size="xs">{fieldErr("body")}</Text>}
           <Group grow>

@@ -34,7 +34,7 @@ export function PlatformTenantsPage() {
 
   return (
     <Page title="Tenants" subtitle="Provision, suspend and delete organisations"
-      actions={<Button leftSection={<IconPlus size={16} />} onClick={createCtl.open}>New tenant</Button>}>
+      actions={<Button leftSection={<IconPlus size={16} stroke={1.75} />} onClick={createCtl.open}>New tenant</Button>}>
       <Paper>
         <Table>
           <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Slug</Table.Th><Table.Th>Status</Table.Th><Table.Th>Rate limit</Table.Th><Table.Th w={40} /></Table.Tr></Table.Thead>
@@ -47,7 +47,7 @@ export function PlatformTenantsPage() {
                 <Table.Td>{t.rate_limit_per_min}/min</Table.Td>
                 <Table.Td>
                   <Menu position="bottom-end">
-                    <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${t.name}`}><IconDots size={16} /></ActionIcon></Menu.Target>
+                    <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${t.name}`}><IconDots size={16} stroke={1.75} /></ActionIcon></Menu.Target>
                     <Menu.Dropdown>
                       <Menu.Item disabled={t.status === "deleting"} onClick={() => setUserFor(t)}>Add user</Menu.Item>
                       <Menu.Item disabled={t.status === "deleting"} onClick={() => setLimitFor(t)}>Change rate limit</Menu.Item>

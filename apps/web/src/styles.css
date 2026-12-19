@@ -43,3 +43,9 @@ pre.json { margin: 0; padding: 10px 12px; background: var(--bg-canvas); border: 
 
 .example-prompt { display: block; width: 100%; text-align: left; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--bg-surface); transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
 .example-prompt:hover { border-color: var(--brand-700); background: var(--brand-50); }
+
+/* One surface per section: repeated rows are separated by a 1px rule, not nested cards. */
+.divided-row { padding: 12px 0; border-top: 1px solid var(--border-default); }
+.divided-row:first-of-type { border-top: 0; padding-top: 4px; }
+.chat-msg { padding: 8px 12px; border-radius: 8px; background: var(--bg-subtle); }
+.chat-msg[data-role="user"] { background: var(--brand-50); }

@@ -48,7 +48,7 @@ export function WorkflowsPage() {
 
   return (
     <Page title="Workflows" subtitle="Each workflow starts from its own API trigger"
-      actions={<Button leftSection={<IconPlus size={16} />} onClick={() => { setName(""); setCreating(true); }}>New workflow</Button>}>
+      actions={<Button leftSection={<IconPlus size={16} stroke={1.75} />} onClick={() => { setName(""); setCreating(true); }}>New workflow</Button>}>
       <Paper>
         <Table>
           <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Status</Table.Th><Table.Th>Live version</Table.Th><Table.Th>Updated</Table.Th><Table.Th w={40} /></Table.Tr></Table.Thead>
@@ -62,7 +62,7 @@ export function WorkflowsPage() {
                 <Table.Td>{fmt(w.updated_at)}</Table.Td>
                 <Table.Td>
                   <Menu position="bottom-end">
-                    <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${w.name}`}><IconDots size={16} /></ActionIcon></Menu.Target>
+                    <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${w.name}`}><IconDots size={16} stroke={1.75} /></ActionIcon></Menu.Target>
                     <Menu.Dropdown>
                       <Menu.Item component={Link} to={`/workflows/${w.id}`}>Open builder</Menu.Item>
                       <Menu.Item component={Link} to={`/runs?workflow=${w.id}`}>Run history</Menu.Item>
