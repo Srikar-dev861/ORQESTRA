@@ -4,25 +4,67 @@ Organisations build workflows on a canvas with three kinds of steps: conditions,
 
 **Stack:** FastAPI, Pydantic, SQLAlchemy 2 (async) on PostgreSQL 16 with RLS, LangGraph with a Postgres checkpointer, Redis and ARQ for jobs, and React with Mantine and React Flow. The frontend uses API types generated from OpenAPI. Gemini powers the AI assistant.
 
-## Quick start (Windows, Docker Desktop)
+## Run it locally (Windows, Docker Desktop)
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running and Git. Nothing else is needed: Python, Node, PostgreSQL and Redis all run in containers. Run every command below in PowerShell.
+
+**1. Get the code**
 
 ```powershell
-git clone https://github.com/Srikar-dev861/orqestra.git
+git clone https://github.com/Srikar-dev861/ORQESTRA.git orqestra
 cd orqestra
-Copy-Item .env.example .env
-# Edit .env and set:
-#   JWT_SECRET      any long random string
-#   SECRETS_KEYS    python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
-#   GEMINI_API_KEY  only needed for the AI assistant
-docker compose up --build -d
-docker compose exec api python -m app.seed --with-runs
-docker compose exec api cat demo-secrets.json   # trigger URLs and signing secrets for the demo
-docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json   # copy it out for the trigger example below
 ```
 
-Then open http://localhost:5173.
+**2. Create `.env`**
 
-If Compose says a port is already allocated, set `API_PORT`, `WEB_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env` (for example `API_PORT=8001`) and run `docker compose up -d` again. With a different `API_PORT`, use that port in the trigger URLs from `demo-secrets.json` when you send triggers from Windows.
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` in an editor and set these three values:
+
+| Variable | What to put | How to get one |
+|---|---|---|
+| `JWT_SECRET` | Any random string of 32+ characters | Run the first command below |
+| `SECRETS_KEYS` | A Fernet key | Run the second command below |
+| `GEMINI_API_KEY` | Your Gemini key | [Google AI Studio](https://aistudio.google.com/apikey). Only the AI assistant needs it; everything else works without it |
+
+```powershell
+-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
+```
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b).Replace('+','-').Replace('/','_')
+```
+
+Port 8000 or 5173 already used by another program? Add `API_PORT=8001` (or `WEB_PORT=...`) to `.env`. See [Troubleshooting](#troubleshooting).
+
+**3. Build and start everything**
+
+```powershell
+docker compose up --build -d
+```
+
+The first build downloads images and packages and takes a few minutes. The API container runs the database migrations itself on start. Check that all five services are up:
+
+```powershell
+docker compose ps
+```
+
+You should see `postgres` (healthy), `redis`, `api`, `worker` and `web`, all `Up`.
+
+**4. Load the demo data**
+
+```powershell
+docker compose exec api python -m app.seed --with-runs
+docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json
+```
+
+The seed creates two tenants, their users and workflows, and sends real signed triggers so the run history isn't empty. It also writes the trigger URLs and each tenant's signing secret to `demo-secrets.json`, which the second line copies out of the container (the file is git-ignored). Each seed run rotates the signing secrets, so copy the file again after every seed.
+
+**5. Open the app**
+
+Go to http://localhost:5173 and sign in with any account below.
 
 | Who | Where | Login |
 |---|---|---|
@@ -52,13 +94,159 @@ cd apps/api; uv run python -m app.seed --with-runs
 
 Each trigger is signed with the tenant's signing secret: `X-Signature: t=<unix time>,v1=<hex HMAC-SHA256 of "<t>." + body>`. The server allows 5 minutes of clock skew. An `Idempotency-Key` header makes retries safe. `X-Mode: sync` waits up to 25 seconds for the result. Without it you get `202` and a run id.
 
+`scripts/trigger.ps1` builds the signature for you. Load the demo URLs and secrets once per PowerShell window, from the repo folder:
+
 ```powershell
+$port = 8000   # your API_PORT from .env, if you changed it
 $d = Get-Content apps/api/demo-secrets.json | ConvertFrom-Json
-.\scripts\trigger.ps1 -Url $d.acme.ticket_escalation -Secret $d.acme.secret `
-  -Body ('{"ticket_id":"T-2001","priority":"high","tier":"pro","customer":"Initech","owner_id":"' + $d.acme.asha_id + '"}') -Key T-2001
+function Url($u) { $u -replace 'localhost:8000', "localhost:$port" }
+```
+
+Then send one:
+
+```powershell
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.acme.secret -Key T-2001 -Sync -Body ('{"ticket_id":"T-2001","priority":"high","tier":"pro","customer":"Initech","owner_id":"' + $d.acme.asha_id + '"}')
 ```
 
 `scripts/trigger.py` does the same from Python.
+
+## Demo walkthrough (about 15 minutes)
+
+Do steps 1 to 5 of [Run it locally](#run-it-locally-windows-docker-desktop) first. Keep two windows side by side: the browser on http://localhost:5173, and PowerShell in the repo folder with the three setup lines from [Sending a trigger](#sending-a-trigger) already run. Ticket numbers below must be new for each run-through, because the `-Key` makes a repeat return the earlier run.
+
+### 1. Super admin creates a tenant live (1 min)
+
+1. Open http://localhost:5173/platform/login and sign in as `admin@platform.local` / `Admin123!`.
+2. The **Tenants** page lists Acme Support and Globex Finance. Click **New tenant**, fill in **Organisation name**, a **Slug** such as `initech`, and the first admin's **Name**, **Email** and **Initial password**, then click **Create tenant**.
+3. The new tenant appears in the list. Its admin can sign in at http://localhost:5173/login straight away, with organisation `initech`.
+
+**Point to make:** the super admin has a separate login and only manages organisations (create, suspend, delete). Tenant data is reached through the organisation login.
+
+### 2. Org admin builds and publishes a workflow (3 min)
+
+1. Log out, open http://localhost:5173/login, and sign in to organisation `acme` as `admin@acme.test` / `Passw0rd!`.
+2. **Workflows → New workflow**, give it a name, and click **Create**. The canvas starts with the **API trigger** node, and the right panel shows its **Trigger URL**.
+3. Add nodes with the toolbar buttons. Each new node lands on top of the last one, so drag it to its own spot. Click a node to configure it in the right panel, and connect nodes by dragging from a coloured output dot to the next node's input dot:
+   - **Condition**: set **Rule 1: value** to `{{trigger.payload.priority}}`, **Operator** `==`, **Compare with** `high`. Connect the trigger to it.
+   - **Webhook** on the condition's **true** output: method `POST`, URL `http://api:8000/demo/receiver/hello`. This is the built-in demo receiver, the one private address allowed past the SSRF block.
+   - A second **Webhook** on the **false** output, URL `http://api:8000/demo/receiver/low`.
+   - **Task** after the first webhook: **Task type** Escalation approval, a **Title**, and **Assignee** Asha Rao (Specific user). Connect its **completed** and **rejected** outputs to two more webhooks, or the validator will ask you to.
+4. Click **Validate**, fix anything it lists, then **Publish**. The status changes from DRAFT to ACTIVE with a live version.
+
+To show a finished workflow instead, open **Ticket escalation**. It uses every node type, and **Versions** shows v1 and v2.
+
+**Point to make:** the validator rejects unconnected branches and unknown ids, so a broken workflow can't be published.
+
+### 3. AI-assisted generation (2 min)
+
+Needs `GEMINI_API_KEY` in `.env`. After adding it, run `docker compose up -d` so the API picks it up.
+
+1. Still as the Acme admin, open **AI assistant**.
+2. Click one of the example prompts, or type your own, and press Enter. The assistant may ask a question first; answer it.
+3. The proposal appears under **Proposal preview** once it passes the same validator as the builder. Click **Accept as draft**.
+4. Open **Workflows**: the new workflow is there as a **draft**, not published.
+
+**Point to make:** the model only sees task type names, user names and credential names, never secret values, and it can't publish or run anything.
+
+### 4. Signed triggers, sync and async (2 min)
+
+In PowerShell:
+
+```powershell
+# Sync: waits for the result. High priority + paid tier, so the run pauses at the approval task.
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.acme.secret -Key T-3001 -Sync -Body ('{"ticket_id":"T-3001","priority":"high","tier":"pro","customer":"Initech","owner_id":"' + $d.acme.asha_id + '"}')
+```
+
+Expect `HTTP 200` and `"status":"paused"`.
+
+```powershell
+# Async: returns at once with a run id.
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.acme.secret -Key T-3002 -Body ('{"ticket_id":"T-3002","priority":"high","tier":"pro","customer":"Initech","owner_id":"' + $d.acme.asha_id + '"}')
+```
+
+Expect `HTTP 202` and `"status":"queued"`. Run the same command again: you get the **same** `run_id`, because the `Idempotency-Key` makes retries safe.
+
+```powershell
+# Same key, different body: refused.
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.acme.secret -Key T-3002 -Body '{"ticket_id":"T-9999"}'
+```
+
+Expect `HTTP 409` `idempotency_conflict`.
+
+```powershell
+# Wrong secret (Globex's secret on Acme's workflow): refused.
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.globex.secret -Body '{"ticket_id":"T-3003"}' -Sync
+```
+
+Expect `HTTP 401` `invalid_signature`.
+
+### 5. The condition picks a branch (1 min)
+
+```powershell
+.\scripts\trigger.ps1 -Url (Url $d.acme.ticket_escalation) -Secret $d.acme.secret -Key T-3004 -Sync -Body '{"ticket_id":"T-3004","priority":"low","tier":"free","customer":"Hooli"}'
+```
+
+Expect `"status":"succeeded"` straight away. The output shows `"check_priority":{"result":false}` and an `auto_ack` webhook response. Compare with T-3001 above, which took the **true** branch and paused for approval.
+
+### 6. A real webhook call, and the SSRF block (1 min)
+
+In the T-3004 output, `auto_ack` holds the real HTTP response from the demo receiver: `status_code` 200 and a `ticket_ref` such as `EXT-0011`. Now try a workflow that calls the cloud metadata address:
+
+```powershell
+.\scripts\trigger.ps1 -Url (Url $d.globex.blocked_destination) -Secret $d.globex.secret -Key SSRF-1 -Sync -Body '{"note":"try metadata"}'
+```
+
+Expect `"status":"failed"` with `"code":"ssrf_blocked"` and `destination 169.254.169.254 is not a public address`.
+
+### 7. Human task: complete and reject (2 min)
+
+1. Log out and sign in to `acme` as `asha@acme.test` / `Passw0rd!`. **My tasks** lists "Approve escalation for T-3001" and "...T-3002".
+2. Open **T-3001**, fill in **Reason**, and click **Complete**. The toast says the workflow continues.
+3. Open **T-3002**, click **Reject**, and give a comment.
+4. Try opening a task that's already decided: the buttons are gone. Deciding twice returns `409`.
+
+### 8. Run history with per-step detail (2 min)
+
+1. Sign back in as `admin@acme.test`. Open **Run history**.
+2. Filter by workflow or status at the top. The **Mode** column shows sync or async.
+3. Click the run id of **T-3001**. The page shows who triggered it (source IP, idempotency key, which secret signed it), the task and who decided it, the workflow graph with the path the run took, the final output, and a **Step-by-step** list with each step's status, attempts and time. It ran **Escalate**, the completed branch.
+4. Open **T-3002**: it ran **Notify declined**, the rejected branch, and shows Asha's comment. **T-3004** ran **Auto-acknowledge** and never created a task.
+5. **Audit log** lists every write in the organisation, newest first: workflows created and published, secrets rotated, tasks completed and rejected, each with who did it.
+
+### 9. Tenant isolation (1 min)
+
+1. Log out and sign in to `globex` as `admin@globex.test` / `Passw0rd!`.
+2. **Workflows** and **Run history** show only Globex's payment review and SSRF demo. None of Acme's workflows, runs or tasks appear.
+3. Step 4 already showed that one tenant's secret can't trigger another tenant's workflow.
+
+**Point to make:** isolation is enforced by PostgreSQL row-level security on every table, not by `WHERE` clauses in the code. See [Security notes](#security-notes).
+
+## Stopping, restarting and resetting
+
+```powershell
+docker compose stop        # stop; data is kept
+docker compose up -d       # start again
+docker compose logs -f api worker   # follow the API and worker logs
+```
+
+For a clean slate before a demo (this deletes all data):
+
+```powershell
+docker compose down -v
+docker compose up -d
+docker compose exec api python -m app.seed --with-runs
+docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Bind for 0.0.0.0:8000 failed: port is already allocated` | Another program uses the port. Add `API_PORT=8001` to `.env` (or `WEB_PORT`, `POSTGRES_PORT`, `REDIS_PORT`), run `docker compose up -d`, and set `$port = 8001` before sending triggers. The URLs in `demo-secrets.json` keep saying 8000 because that is the API's port inside its container; the `Url` helper swaps it. |
+| `failed to copy: httpReadSeeker ... EOF` while pulling images | A flaky connection to Docker Hub. Run `docker compose up --build -d` again; finished layers are kept, so each retry gets further. Pulling one image at a time (`docker pull postgres:16`) also helps. |
+| `docker compose exec ...` says the service isn't running | Check `docker compose ps` and `docker compose logs api`. Start Docker Desktop first if `docker` itself fails. |
+| `HTTP 401 invalid_signature` on your own triggers | The seed rotated the secrets. Copy `demo-secrets.json` out again and rerun the `$d = ...` line. |
+| The AI assistant says no key is configured | Set `GEMINI_API_KEY` in `.env`, then `docker compose up -d`. |
 
 ## Seeded demo data
 
