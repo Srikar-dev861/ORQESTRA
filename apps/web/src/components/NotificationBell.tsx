@@ -16,17 +16,17 @@ export function NotificationBell() {
   });
   const unread = q.data?.unread ?? 0;
   return (
-    <Menu position="bottom-end" width={340}>
+    <Menu position="bottom-start" width={340}>
       <Menu.Target>
-        <Indicator disabled={unread === 0} label={unread} size={16} color="red">
-          <ActionIcon variant="subtle" color="gray.3" aria-label={`Notifications, ${unread} unread`}><IconBell size={18} /></ActionIcon>
+        <Indicator disabled={unread === 0} label={unread} size={16} color="red" offset={4}>
+          <ActionIcon variant="transparent" style={{ color: "var(--nav-text)" }} aria-label={`Notifications, ${unread} unread`}><IconBell size={18} stroke={1.75} /></ActionIcon>
         </Indicator>
       </Menu.Target>
       <Menu.Dropdown>
         {(q.data?.items ?? []).length === 0 && <Text size="sm" p="sm" c="dimmed">No notifications</Text>}
         {(q.data?.items ?? []).slice(0, 10).map((n) => (
           <Menu.Item key={n.id} onClick={() => { read.mutate(n.id); nav(String((n.payload as any).link ?? "/tasks")); }}
-            style={{ background: n.read ? undefined : "#eff6ff" }}>
+            style={{ background: n.read ? undefined : "var(--brand-50)" }}>
             <Stack gap={0}>
               <Text size="sm" fw={n.read ? 400 : 600}>New task: {String((n.payload as any).title ?? "")}</Text>
               <Text size="xs" c="dimmed">{fmt(n.created_at)}</Text>

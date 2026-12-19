@@ -1,6 +1,40 @@
-body { background: #f8fafc; color: #0f172a; }
+:root {
+  --bg-canvas: #F6F7F9; --bg-surface: #FFFFFF; --bg-subtle: #EEF0F3;
+  --border-default: #DDE1E6; --border-subtle: #EEF0F3; --border-control: #8A939E;
+  --text-primary: #151B22; --text-secondary: #4E5966; --text-tertiary: #636D79;
+  --brand-50: #EAF4F5; --brand-100: #CFE5E8; --brand-700: #0D5462; --brand-800: #0A4450; --brand-950: #0B2730;
+  --nav-bg: #0B2730; --nav-text: #D3DEE1; --nav-muted: #93A8AE; --nav-active: #17343D; --nav-line: #24464F;
+  --success: #17633A; --success-tint: #E7F4EC; --success-icon: #1F8A4C;
+  --failure: #A8231B; --failure-tint: #FCEBEA; --failure-icon: #D0342C;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Mantine overrides: dimmed text and default borders follow Harbour. */
+  --mantine-color-dimmed: #4E5966;
+  --mantine-color-body: #F6F7F9;
+  --mantine-color-text: #151B22;
+  --mantine-color-default-border: #DDE1E6;
+  --mantine-color-placeholder: #636D79;
+  --mantine-color-anchor: #0D5462;
+}
+body { background: var(--bg-canvas); color: var(--text-primary); font-feature-settings: "tnum" 0; -webkit-font-smoothing: antialiased; }
 .mono { font-family: var(--mantine-font-family-monospace); font-size: 12px; }
-pre.json { margin: 0; padding: 8px 10px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px;
-  font-family: var(--mantine-font-family-monospace); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
-:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+pre.json { margin: 0; padding: 10px 12px; background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: 6px;
+  font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 18px; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+
+/* Form controls: 3:1 borders and the teal focus treatment. */
+.mantine-Input-input { border-color: var(--border-control); transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+.mantine-Input-input:focus, .mantine-Input-input:focus-within { border-color: var(--brand-700); box-shadow: 0 0 0 1px var(--brand-700); }
+.mantine-InputWrapper-label { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.mantine-InputWrapper-description { font-size: 12px; color: var(--text-secondary); }
+.mantine-Checkbox-input { border-color: var(--border-control); }
+:focus-visible { outline: 2px solid var(--brand-700); outline-offset: 2px; }
+.mantine-Button-root { font-weight: 500; transition: background-color 150ms var(--ease), transform 150ms var(--ease); }
+.mantine-Button-root:active:not(:disabled) { transform: translateY(1px); }
+
+/* Tables: 36px rows, secondary headers, one rule under the header. */
+.mantine-Table-table { font-size: 13px; }
+.mantine-Table-th { color: var(--text-secondary); font-weight: 500; font-size: 13px; white-space: nowrap; border-bottom: 1px solid var(--border-default) !important; }
+.mantine-Table-td { border-color: var(--border-subtle) !important; height: 36px; }
+.mantine-Table-tr[data-hover]:hover, .mantine-Table-tbody .mantine-Table-tr:hover { background: var(--bg-subtle); }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

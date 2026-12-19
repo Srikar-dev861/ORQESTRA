@@ -1,0 +1,29 @@
+.main { background: var(--bg-canvas); min-height: 100dvh; }
+.mobileHeader { background: var(--nav-bg); border-bottom: 0; }
+
+.nav { background: var(--nav-bg); color: var(--nav-text); border-right: 0; padding: 16px 12px; display: flex; flex-direction: column; gap: 24px; }
+.top { display: flex; flex-direction: column; gap: 12px; padding: 0 6px 0 10px; }
+.wordmark { font-weight: 600; font-size: 15px; letter-spacing: 0.04em; color: #FFFFFF; }
+.org { background: var(--nav-active); border: 1px solid var(--nav-line); border-radius: 6px; padding: 6px 10px; }
+.orgCaption { font-size: 12px; line-height: 16px; color: var(--nav-muted); }
+.orgName { font-size: 14px; line-height: 20px; color: var(--nav-text); }
+
+.list { display: flex; flex-direction: column; gap: 2px; }
+.link {
+  display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px;
+  color: var(--nav-text); text-decoration: none; font-size: 14px;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+.link:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+.link[data-active] { background: var(--nav-active); color: #FFFFFF; font-weight: 500; }
+.link[data-active] svg { color: var(--brand-100); }
+.link:focus-visible { outline: 2px solid var(--brand-100); outline-offset: -2px; }
+
+.user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 16px 6px 0 10px; border-top: 1px solid var(--nav-line); }
+.avatar { width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--nav-line); color: #FFFFFF; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.userText { min-width: 0; flex: 1; }
+.userName { font-size: 14px; line-height: 20px; color: #FFFFFF; }
+.userRole { font-size: 12px; line-height: 16px; color: var(--nav-muted); }
+.logout { color: var(--nav-muted); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; }
+.logout:hover { color: #FFFFFF; background: rgba(255, 255, 255, 0.06); }
+.logout:focus-visible { outline: 2px solid var(--brand-100); }

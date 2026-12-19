@@ -45,7 +45,7 @@ export function styledEdge(e: DefEdge, nodes: DefNode[]): Edge {
   const h = src ? HANDLES[src.type].find((x) => x.id === e.source_handle) : undefined;
   return {
     id: e.id, source: e.source, target: e.target, sourceHandle: e.source_handle,
-    style: { stroke: h?.color ?? "#64748b", strokeWidth: 1.6 },
+    style: { stroke: h?.color ?? "#8A939E", strokeWidth: 1.5 },
   };
 }
 
