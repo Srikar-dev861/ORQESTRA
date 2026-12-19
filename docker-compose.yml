@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: migrator
+      POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:-migrator_dev}
+      POSTGRES_DB: mint
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_dev}
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform_dev}
+      LG_DB_PASSWORD: ${LG_DB_PASSWORD:-lg_dev}
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U migrator -d mint"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment: &dockerenv
+      DATABASE_URL_MIGRATOR: postgresql+psycopg://migrator:${MIGRATOR_DB_PASSWORD:-migrator_dev}@postgres:5432/mint
+      DATABASE_URL_APP: postgresql+psycopg://app_rw:${APP_DB_PASSWORD:-app_dev}@postgres:5432/mint
+      DATABASE_URL_PLATFORM: postgresql+psycopg://platform_rw:${PLATFORM_DB_PASSWORD:-platform_dev}@postgres:5432/mint
+      DATABASE_URL_LG: postgresql://lg_rw:${LG_DB_PASSWORD:-lg_dev}@postgres:5432/mint
+      REDIS_URL: redis://redis:6379/0
+      DEMO_RECEIVER_URL: http://api:8000/demo/receiver
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+
+  worker:
+    build: ./apps/api
+    env_file: .env
+    environment: *dockerenv
+    command: ["arq", "app.runtime.worker.WorkerSettings"]
+    depends_on:
+      api: {condition: service_started}
+
+volumes:
+  pgdata:
+  redisdata:
