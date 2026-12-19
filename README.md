@@ -77,7 +77,7 @@ uv run pytest -q          # unit tests always run; integration tests need the AP
 
 ```
 ............................................................             [100%]
-60 passed in 9.30s
+61 passed in 9.38s
 ```
 
 | File | Covers |
@@ -85,7 +85,7 @@ uv run pytest -q          # unit tests always run; integration tests need the AP
 | `test_conditions.py` (30) | Every operator, type coercion, and/or logic, missing values |
 | `test_traversal.py` (7) | Branching, pause and resume, retries with backoff, halt, the fence check before every step, validator rejections |
 | `test_integration.py` (17) | RLS with no tenant set, cross-tenant reads, writes and API calls, no DELETE for the app role, signature check, concurrent same-key triggers create one run, a different body under the same key returns 409, sync trigger, SSRF block, complete vs reject race (one 200, one 409), assignee-only decisions, form validation, spoofed file type (415) and the 5 MB limit (413), a stale worker refused by fencing, the advisory lock blocking a second executor, the paused-before-decided race, duplicate resume jobs running a branch once, suspension mid-run resuming from its checkpoint only after reactivation, tenant rate limit 429 |
-| `test_ai_builder.py` (6) | Questions then a workflow then accept as a draft (never published), repair then refuse after 2 attempts, invented ids and raw credentials rejected, sessions private to one user and one tenant, a clear error without a key, schema in sync with the engine |
+| `test_ai_builder.py` (7) | Questions then a workflow then accept as a draft (never published), repair then refuse after 2 attempts, invented ids and raw credentials rejected, sessions private to one user and one tenant, per-user rate limit, a clear error without a key, schema in sync with the engine |
 
 The AI tests use a scripted fake model, so they need no key and no network.
 

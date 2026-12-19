@@ -157,7 +157,7 @@ async def test_turns_are_rate_limited_per_user(setup, monkeypatch):
     monkeypatch.setattr(config.get_settings(), "ai_turns_per_min", 2)
     async with await client() as c:
         me = (await c.get("/api/me", headers=A)).json()
-        for k in await get_redis().keys(f"rl:ai:{me['user_id']}:*"):
+        for k in await get_redis().keys(f"rl:ai:{me['user']['id']}:*"):
             await get_redis().delete(k)
         use(FakeModel([{"kind": "questions", "message": "?", "questions": ["?"]}] * 3))
         sid = (await c.post("/api/ai/sessions", headers=A)).json()["id"]
