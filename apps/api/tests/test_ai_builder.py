@@ -62,7 +62,9 @@ def use(fake):
 
 
 @pytest.fixture(autouse=True)
-def _clear():
+def _clear(monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config.get_settings(), "ai_turns_per_min", 1000)  # the limit has its own test
     yield
     app.dependency_overrides.clear()
 
@@ -146,6 +148,21 @@ async def test_missing_key_is_a_clear_error(setup, monkeypatch):
         sid = (await c.post("/api/ai/sessions", headers=A)).json()["id"]
         r = await c.post(f"/api/ai/sessions/{sid}/messages", headers=A, json={"text": "x"})
         assert r.status_code == 503 and r.json()["error"]["code"] == "ai_not_configured"
+
+
+async def test_turns_are_rate_limited_per_user(setup, monkeypatch):
+    A, tt, asha = setup
+    from app.core import config
+    from app.core.redis import get_redis
+    monkeypatch.setattr(config.get_settings(), "ai_turns_per_min", 2)
+    async with await client() as c:
+        me = (await c.get("/api/me", headers=A)).json()
+        for k in await get_redis().keys(f"rl:ai:{me['user_id']}:*"):
+            await get_redis().delete(k)
+        use(FakeModel([{"kind": "questions", "message": "?", "questions": ["?"]}] * 3))
+        sid = (await c.post("/api/ai/sessions", headers=A)).json()["id"]
+        codes = [(await c.post(f"/api/ai/sessions/{sid}/messages", headers=A, json={"text": "x"})).status_code for _ in range(3)]
+        assert codes == [200, 200, 429], codes
 
 
 def test_schema_handles_match_engine():
