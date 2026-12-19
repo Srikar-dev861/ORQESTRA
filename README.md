@@ -4,6 +4,12 @@ Organisations build workflows on a canvas with three kinds of steps: conditions,
 
 **Stack:** FastAPI, Pydantic, SQLAlchemy 2 (async) on PostgreSQL 16 with RLS, LangGraph with a Postgres checkpointer, Redis and ARQ for jobs, and React with Mantine and React Flow. The frontend uses API types generated from OpenAPI. Gemini powers the AI assistant.
 
+## Live demo
+
+**https://web-production-58f5a7a8.up.railway.app**
+
+It runs the same five services as Docker Compose on [Railway](https://railway.com), loaded with the seeded demo data below. Sign in with org `acme` and `admin@acme.test`, `asha@acme.test` or `ravi@acme.test` (or org `globex`), using the seed password in [Seeded demo data](#seeded-demo-data). The super-admin login for the live site is not published; ask the owner. To send your own signed triggers there, copy a workflow's trigger URL from the builder and rotate the org's signing secret in **Settings** (it is shown once). The live site runs on Railway trial credit; if the link stops responding, run it locally as below.
+
 ## Run it locally (Windows, Docker Desktop)
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running and Git. Nothing else is needed: Python, Node, PostgreSQL and Redis all run in containers. Run every command below in PowerShell.
@@ -237,6 +243,20 @@ docker compose up -d
 docker compose exec api python -m app.seed --with-runs
 docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json
 ```
+
+## Deploying to Railway
+
+The live demo is deployed with the Railway CLI, which uploads from this folder (no GitHub link needed). One Railway project holds five services:
+
+| Service | Source | Notes |
+| --- | --- | --- |
+| `postgres` | `infra/postgres` (Dockerfile) | Postgres 16 plus `init-roles.sh`; volume at `/var/lib/postgresql/data` |
+| `Redis` | Railway Redis template | `REDIS_URL` is referenced as `${{Redis.REDIS_URL}}` |
+| `api` | `apps/api` | `start.sh` runs migrations, then uvicorn on `::` (private network) |
+| `worker` | `apps/api` | Same image with `ROLE=worker` |
+| `web` | `apps/web` with `RAILWAY_DOCKERFILE_PATH=Dockerfile.railway` | Built bundle served by `vite preview`, proxying `/api` to `http://api.railway.internal:8000` |
+
+The API and worker take the same variables as `.env.example`, with database URLs pointing at `postgres.railway.internal:5432` and `PUBLIC_BASE_URL`, `APP_BASE_URL` and `CORS_ORIGINS` set to the web domain. Generate fresh passwords, `JWT_SECRET` and `SECRETS_KEYS`; never reuse the dev values. Deploy each service with `railway up <folder> --path-as-root --service <name>`. To load the demo data once, set `SEED_ON_BOOT=1` on `api`, deploy, then delete the variable and deploy again. Add `GEMINI_API_KEY` to `api` and `worker` in the Railway dashboard to enable the AI assistant.
 
 ## Troubleshooting
 
