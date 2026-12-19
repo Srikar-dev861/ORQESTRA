@@ -4,7 +4,10 @@ from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_ENV = Path(__file__).resolve().parents[4] / ".env"
+# The repo-root .env when running from a checkout. Inside the Docker image the file sits at
+# /app/app/core/config.py, which has fewer parents, and Compose passes the settings as env vars.
+_parents = Path(__file__).resolve().parents
+_ENV = _parents[4] / ".env" if len(_parents) > 4 else Path("/nonexistent/.env")
 
 
 class Settings(BaseSettings):

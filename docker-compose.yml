@@ -8,7 +8,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_dev}
       PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform_dev}
       LG_DB_PASSWORD: ${LG_DB_PASSWORD:-lg_dev}
-    ports: ["5432:5432"]
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
@@ -20,7 +20,7 @@ services:
   redis:
     image: redis:7
     command: ["redis-server", "--appendonly", "yes"]
-    ports: ["6379:6379"]
+    ports: ["${REDIS_PORT:-6379}:6379"]
     volumes: [redisdata:/data]
 
   api:
@@ -34,7 +34,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       DEMO_RECEIVER_URL: http://api:8000/demo/receiver
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
-    ports: ["8000:8000"]
+    ports: ["${API_PORT:-8000}:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_started}
@@ -51,7 +51,7 @@ services:
     build: ./apps/web
     environment:
       API_PROXY_TARGET: http://api:8000
-    ports: ["5173:5173"]
+    ports: ["${WEB_PORT:-5173}:5173"]
     depends_on:
       api: {condition: service_started}
 
