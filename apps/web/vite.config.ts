@@ -11,4 +11,9 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": target, "/demo": target },
   },
+  // Hosted deploys serve the built bundle with `vite preview` behind the platform's domain.
+  preview: {
+    proxy: { "/api": target, "/demo": target },
+    allowedHosts: true,
+  },
 });
