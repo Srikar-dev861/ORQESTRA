@@ -10,8 +10,8 @@
     "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
-    "@fontsource/fira-code": "^5.3.1",
-    "@fontsource/fira-sans": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@mantine/core": "^9.9.1",
     "@mantine/form": "^9.9.1",
     "@mantine/hooks": "^9.9.1",

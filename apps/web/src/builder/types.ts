@@ -13,10 +13,10 @@ export type Definition = { schema_version: 1; nodes: DefNode[]; edges: DefEdge[]
 export type Issue = { node_id?: string | null; field?: string | null; message: string };
 
 export const HANDLES: Record<NodeType, { id: string; label: string; color: string }[]> = {
-  trigger: [{ id: "next", label: "", color: "#64748b" }],
-  condition: [{ id: "true", label: "true", color: "#16a34a" }, { id: "false", label: "false", color: "#dc2626" }],
-  webhook: [{ id: "next", label: "success", color: "#16a34a" }, { id: "failure", label: "failure", color: "#dc2626" }],
-  task: [{ id: "completed", label: "completed", color: "#16a34a" }, { id: "rejected", label: "rejected", color: "#dc2626" }],
+  trigger: [{ id: "next", label: "", color: "#8A939E" }],
+  condition: [{ id: "true", label: "true", color: "#8A939E" }, { id: "false", label: "false", color: "#8A939E" }],
+  webhook: [{ id: "next", label: "success", color: "#8A939E" }, { id: "failure", label: "failure", color: "#8A939E" }],
+  task: [{ id: "completed", label: "completed", color: "#8A939E" }, { id: "rejected", label: "rejected", color: "#8A939E" }],
 };
 
 export const OPERATORS = ["==", "!=", ">", ">=", "<", "<=", "contains", "starts_with", "is_empty"];

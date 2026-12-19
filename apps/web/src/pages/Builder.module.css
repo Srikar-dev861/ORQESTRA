@@ -1,0 +1,33 @@
+.root { display: flex; flex-direction: column; height: calc(100dvh - var(--app-shell-header-offset, 0px)); background: var(--bg-canvas); }
+.bar {
+  height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-default);
+}
+.crumbs { min-width: 0; flex: 1; }
+.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; min-width: 80px; }
+.state { white-space: nowrap; margin-left: 6px; }
+.body { flex: 1; display: flex; min-height: 0; }
+.canvas { flex: 1; position: relative; min-width: 0; }
+.inspector { width: 340px; flex: none; background: var(--bg-surface); border-left: 1px solid var(--border-default); padding: 16px 20px; overflow-y: auto; }
+
+.palette { display: flex; align-items: center; gap: 2px; border-color: var(--border-default); }
+.paletteBtn {
+  display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 4px; font-size: 13px; color: var(--text-primary);
+  transition: background-color 150ms var(--ease);
+}
+.paletteBtn svg { color: var(--text-secondary); }
+.paletteBtn:hover { background: var(--bg-subtle); }
+.paletteBtn:hover svg { color: var(--brand-700); }
+.quick { position: absolute; z-index: 10; display: flex; flex-direction: column; min-width: 180px; transform: translate(8px, 8px); }
+.quick .paletteBtn { width: 100%; }
+.notice { max-width: 520px; box-shadow: 0 4px 12px rgba(21, 27, 34, 0.10); }
+.issueLink { cursor: pointer; }
+.issueLink:hover { text-decoration: underline; }
+.url { word-break: break-all; white-space: pre-wrap; font-size: 12px; }
+
+.controls { border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; box-shadow: none !important; }
+.controls :global(.react-flow__controls-button) { width: 32px; height: 32px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.controls :global(.react-flow__controls-button:hover) { background: var(--bg-subtle); }
+.minimap { border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; }
+
+@media (max-width: 75em) { .inspector { width: 300px; } }

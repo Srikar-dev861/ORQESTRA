@@ -71,11 +71,14 @@ export function ConfigPanel({ node, allNodes, issues, triggerUrl, onChange, onDe
 
   return (
     <Stack gap="sm">
-      <Group justify="space-between">
-        <Title order={5}>{{ trigger: "API trigger", condition: "Condition", webhook: "Outbound webhook", task: "Human task" }[node.type]}</Title>
-        {node.type !== "trigger" && <ActionIcon color="red" variant="subtle" onClick={onDelete} aria-label="Delete node"><IconTrash size={16} /></ActionIcon>}
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Stack gap={2} style={{ minWidth: 0 }}>
+          <Text size="xs" c="dimmed">{{ trigger: "API trigger", condition: "Condition", webhook: "Outbound webhook", task: "Human task" }[node.type]}</Text>
+          <Title order={3} lineClamp={1}>{node.label || node.id}</Title>
+          <Text size="xs" c="dimmed"><span className="mono">{node.id}</span> · used in templates</Text>
+        </Stack>
+        {node.type !== "trigger" && <ActionIcon color="red" variant="subtle" onClick={onDelete} aria-label="Delete step"><IconTrash size={16} stroke={1.75} /></ActionIcon>}
       </Group>
-      <Text size="xs" c="dimmed">Node id <Code>{node.id}</Code> (used in templates)</Text>
       {general.map((i, k) => <Alert key={k} color="red" variant="light" p="xs">{i.message}</Alert>)}
       <TextInput label="Label" value={node.label ?? ""} onChange={(e) => onChange({ ...node, label: e.currentTarget.value || null })} />
       <Divider />
