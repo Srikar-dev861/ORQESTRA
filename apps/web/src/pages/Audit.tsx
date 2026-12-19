@@ -1,4 +1,4 @@
-import { Badge, Button, Code, Group, Paper, Select, Table, Text } from "@mantine/core";
+import { Button, Code, Group, Paper, Select, Table, Text } from "@mantine/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
@@ -27,10 +27,10 @@ export function AuditPage() {
             {rows.map((r) => (
               <Table.Tr key={r.id}>
                 <Table.Td style={{ whiteSpace: "nowrap" }}>{fmt(r.created_at)}</Table.Td>
-                <Table.Td><Badge variant="light" color="brand">{r.action}</Badge></Table.Td>
+                <Table.Td><Text size="sm" className="mono">{r.action}</Text></Table.Td>
                 <Table.Td><Text size="sm">{r.actor_type}</Text><Text size="xs" c="dimmed" className="mono">{r.actor_id?.slice(0, 8)}</Text></Table.Td>
                 <Table.Td><Text size="sm">{r.entity_type}</Text><Text size="xs" c="dimmed" className="mono">{r.entity_id?.slice(0, 8)}</Text></Table.Td>
-                <Table.Td>{Object.keys(r.changes).length > 0 && <Code>{JSON.stringify(r.changes)}</Code>}</Table.Td>
+                <Table.Td>{Object.keys(r.changes).length > 0 && <Code style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", display: "block", maxWidth: 520 }}>{JSON.stringify(r.changes)}</Code>}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

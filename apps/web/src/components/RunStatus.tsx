@@ -15,6 +15,9 @@ const OTHER: Record<string, { label: string; color: string }> = {
   pending: { label: "Open", color: "blue" },
   active: { label: "Active", color: "green" },
   disabled: { label: "Disabled", color: "gray" },
+  revoked: { label: "Revoked", color: "gray" },
+  archived: { label: "Archived", color: "gray" },
+  waiting: { label: "Waiting", color: "yellow" },
 };
 
 /** The one place a run, task or user status becomes colour + icon + word. */

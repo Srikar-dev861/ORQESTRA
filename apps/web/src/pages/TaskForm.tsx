@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, FileInput, Group, Modal, MultiSelect, NumberInput, Paper, Select, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
+import { Alert, Anchor, Button, FileInput, Group, Modal, MultiSelect, NumberInput, Paper, Select, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, errorMessage, unwrap } from "../api/client";
 import { auth } from "../auth/store";
+import { StatusBadge } from "../components/RunStatus";
 import { Json } from "../components/Json";
 import { useFormatTime, useMe } from "../lib/hooks";
 import { ReassignModal } from "./Tasks";
@@ -70,8 +71,8 @@ export function TaskFormPage() {
       <Group justify="space-between">
         <Group gap="sm">
           <Button component={Link} to="/tasks" variant="subtle" color="gray" size="xs" leftSection={<IconArrowLeft size={14} />}>Tasks</Button>
-          <Title order={4}>{t.title}</Title>
-          <Badge variant="light" color={t.status === "open" ? "yellow" : t.status === "completed" ? "green" : t.status === "rejected" ? "red" : "gray"}>{t.status}</Badge>
+          <Title order={1}>{t.title}</Title>
+          <StatusBadge status={t.status} />
         </Group>
         {admin && <Anchor component={Link} to={`/runs/${t.run_id}`} size="sm">View run</Anchor>}
       </Group>
@@ -123,7 +124,7 @@ export function TaskFormPage() {
           )}
         </Stack>
       </Paper>
-      <Paper p="sm"><Text size="sm" fw={600} mb={4}>Trigger payload</Text><Json value={t.trigger_payload} /></Paper>
+      <Paper p="md"><Title order={3} mb="sm">Trigger payload</Title><Json value={t.trigger_payload} /></Paper>
       <Modal opened={rejectOpen} onClose={() => setRejectOpen(false)} title="Reject task">
         <Stack>
           <Textarea label="Comment (optional)" autosize minRows={3} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />

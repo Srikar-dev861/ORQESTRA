@@ -1,3 +1,4 @@
+import { StatusBadge } from "../components/RunStatus";
 import { Badge, Button, Group, Modal, Paper, Select, Stack, Table, Tabs, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import { Page } from "../components/Page";
 import { useFormatTime, useMe } from "../lib/hooks";
 
 type T = components["schemas"]["TaskOut"];
-const COLOR: Record<string, string> = { open: "yellow", completed: "green", rejected: "red", cancelled: "gray" };
 
 function TaskTable({ rows, showAssignee, onReassign }: { rows: T[]; showAssignee?: boolean; onReassign?: (t: T) => void }) {
   const fmt = useFormatTime();
@@ -22,8 +22,8 @@ function TaskTable({ rows, showAssignee, onReassign }: { rows: T[]; showAssignee
           <Table.Tr key={t.id}>
             <Table.Td><Text component={Link} to={`/tasks/${t.id}`} fw={500} c="brand.8">{t.title}</Text></Table.Td>
             <Table.Td>{t.workflow_name}</Table.Td>
-            {showAssignee && <Table.Td>{t.assignee_name ? <>{t.assignee_name}{t.assignee_active === false && <Badge ml={6} size="xs" color="gray">deactivated</Badge>}</> : <Badge size="sm" color="orange" variant="light">unassigned</Badge>}</Table.Td>}
-            <Table.Td><Badge variant="light" color={COLOR[t.status]}>{t.status}</Badge></Table.Td>
+            {showAssignee && <Table.Td>{t.assignee_name ? <>{t.assignee_name}{t.assignee_active === false && <Badge ml={6} size="xs" color="gray">deactivated</Badge>}</> : <Badge color="yellow">Unassigned</Badge>}</Table.Td>}
+            <Table.Td><StatusBadge status={t.status} /></Table.Td>
             <Table.Td>{fmt(t.created_at)}</Table.Td>
             {onReassign && <Table.Td><Button size="xs" variant="default" onClick={() => onReassign(t)}>Reassign</Button></Table.Td>}
           </Table.Tr>

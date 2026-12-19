@@ -60,7 +60,7 @@ function Builder() {
     setNodes(f.nodes);
     setEdges(f.edges);
     setDirty(false);
-    setTimeout(() => rf.fitView({ padding: 0.3, maxZoom: 1 }), 50);
+    setTimeout(() => rf.fitView({ padding: "32px", maxZoom: 1 }), 50);
   }, [wf.data?.id, wf.data?.updated_at]);
 
   // Keep issue markers on nodes in sync.
@@ -247,9 +247,9 @@ function Builder() {
             onNodeClick={(_, n) => { setSelected(n.id); setQuick(null); }} onPaneClick={() => { setSelected(null); setQuick(null); }}
             onNodesDelete={(ds) => { if (ds.some((d) => d.id === selected)) setSelected(null); }}
             onMoveStart={() => setQuick(null)}
-            deleteKeyCode={["Backspace", "Delete"]} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1 }} proOptions={{ hideAttribution: true }}
+            deleteKeyCode={["Backspace", "Delete"]} fitView fitViewOptions={{ padding: "32px", maxZoom: 1 }} proOptions={{ hideAttribution: true }}
             snapToGrid snapGrid={[8, 8]} connectionLineType={ConnectionLineType.Bezier} connectionLineStyle={{ stroke: "#0D5462", strokeWidth: 2 }}
-            connectionRadius={28} minZoom={0.3} maxZoom={1.75} defaultEdgeOptions={{ interactionWidth: 24 }}>
+            connectionRadius={28} minZoom={0.15} maxZoom={1.75} defaultEdgeOptions={{ interactionWidth: 24 }}>
             <Background variant={BackgroundVariant.Dots} gap={16} size={1.2} color="#C4CAD1" />
             <Panel position="top-left">
               <Paper className={classes.palette} p={4} shadow="xs">

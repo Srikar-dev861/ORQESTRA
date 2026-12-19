@@ -73,8 +73,8 @@ export function AiAssistantPage() {
                 <Paper key={i} p="sm" radius="md" bg={m.role === "user" ? "brand.0" : "gray.0"} ml={m.role === "user" ? 40 : 0} mr={m.role === "user" ? 0 : 40}>
                   <Group gap={6} mb={4}>
                     <Text size="xs" fw={600} c="dimmed">{m.role === "user" ? "You" : "Assistant"}</Text>
-                    {m.kind === "workflow" && <Badge size="xs" color="green" variant="light">workflow proposed</Badge>}
-                    {m.kind === "invalid" && <Badge size="xs" color="red" variant="light">not valid</Badge>}
+                    {m.kind === "workflow" && <Badge size="sm" color="blue">Proposed workflow</Badge>}
+                    {m.kind === "invalid" && <Badge size="sm" color="red">Not valid</Badge>}
                   </Group>
                   <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>{m.text}</Text>
                   {m.questions && m.questions.length > 0 && <List size="sm" mt={4}>{m.questions.map((q) => <List.Item key={q}>{q}</List.Item>)}</List>}
@@ -100,12 +100,12 @@ export function AiAssistantPage() {
         <Paper withBorder style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
           <Group justify="space-between" p="sm" style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}>
             <Group gap={6}><IconSparkles size={16} /><Text fw={600} size="sm">Proposal preview</Text>
-              {flow && <Badge size="sm" color="green" variant="light">passes validation</Badge>}</Group>
+              {flow && <Badge size="sm" color="green">Passes validation</Badge>}</Group>
             <Button size="xs" disabled={!flow || session?.status !== "open"} onClick={() => setAcceptOpen(true)}>Accept as draft</Button>
           </Group>
           <div style={{ flex: 1, minHeight: 0 }}>
             {flow ? (
-              <ReactFlowProvider><ReactFlow nodes={flow.nodes} edges={flow.edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+              <ReactFlowProvider><ReactFlow nodes={flow.nodes} edges={flow.edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: "40px", maxZoom: 1 }}
                 nodesConnectable={false} nodesDraggable={false} proOptions={{ hideAttribution: true }} /></ReactFlowProvider>
             ) : (
               <Stack align="center" justify="center" h="100%" p="xl">
