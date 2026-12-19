@@ -2,6 +2,8 @@ import { Navigate, createBrowserRouter } from "react-router";
 import { Shell } from "./components/Shell";
 import { useMe } from "./lib/hooks";
 import { AuditPage } from "./pages/Audit";
+import { BuilderPage } from "./pages/Builder";
+import { WorkflowsPage } from "./pages/Workflows";
 import { LoginPage } from "./pages/Login";
 import { Placeholder } from "./pages/Placeholder";
 import { PlatformTenantsPage } from "./pages/PlatformTenants";
@@ -30,7 +32,8 @@ export const router = createBrowserRouter([
     element: <Shell audience="tenant" />,
     children: [
       { index: true, element: <Home /> },
-      { path: "workflows", element: <Placeholder title="Workflows" /> },
+      { path: "workflows", element: <WorkflowsPage /> },
+      { path: "workflows/:id", element: <BuilderPage /> },
       { path: "runs", element: <Placeholder title="Run history" /> },
       { path: "tasks", element: <Placeholder title="My tasks" /> },
       { path: "ai", element: <Placeholder title="AI assistant" /> },
