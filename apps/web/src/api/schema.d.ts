@@ -795,6 +795,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_ai_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_ai_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say */
+        post: operations["say_api_ai_sessions__session_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/sessions/{session_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Saves the proposal as an unpublished draft. Publishing still goes through strict validation.
+         */
+        post: operations["accept_api_ai_sessions__session_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/sessions/{session_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard */
+        post: operations["discard_api_ai_sessions__session_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hooks/{token}": {
         parameters: {
             query?: never;
@@ -840,17 +928,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver__rest__put"];
+        get: operations["receive_demo_receiver__rest__get"];
         /** Receive */
-        put: operations["receive_demo_receiver__rest__put"];
+        put: operations["receive_demo_receiver__rest__get"];
         /** Receive */
-        post: operations["receive_demo_receiver__rest__put"];
+        post: operations["receive_demo_receiver__rest__get"];
         /** Receive */
-        delete: operations["receive_demo_receiver__rest__put"];
+        delete: operations["receive_demo_receiver__rest__get"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver__rest__put"];
+        patch: operations["receive_demo_receiver__rest__get"];
         trace?: never;
     };
     "/demo/receiver": {
@@ -861,17 +949,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver_put"];
+        get: operations["receive_demo_receiver_get"];
         /** Receive */
-        put: operations["receive_demo_receiver_put"];
+        put: operations["receive_demo_receiver_get"];
         /** Receive */
-        post: operations["receive_demo_receiver_put"];
+        post: operations["receive_demo_receiver_get"];
         /** Receive */
-        delete: operations["receive_demo_receiver_put"];
+        delete: operations["receive_demo_receiver_get"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver_put"];
+        patch: operations["receive_demo_receiver_get"];
         trace?: never;
     };
     "/demo/received": {
@@ -912,6 +1000,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptIn */
+        AcceptIn: {
+            /** Name */
+            name: string;
+        };
+        /** AcceptOut */
+        AcceptOut: {
+            /**
+             * Workflow Id
+             * Format: uuid
+             */
+            workflow_id: string;
+        };
         /** AuditOut */
         AuditOut: {
             /** Id */
@@ -1055,6 +1156,29 @@ export interface components {
             tenant_slug: string;
             /** Timezone */
             timezone: string;
+        };
+        /** MessageOut */
+        MessageOut: {
+            /** Role */
+            role: string;
+            /** Text */
+            text: string;
+            /** Kind */
+            kind?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: string[];
+            /**
+             * Issues
+             * @default []
+             */
+            issues: {
+                [key: string]: unknown;
+            }[];
+            /** At */
+            at: string;
         };
         /** NodeRunOut */
         NodeRunOut: {
@@ -1254,6 +1378,11 @@ export interface components {
             /** Comment */
             comment: string | null;
         };
+        /** SayIn */
+        SayIn: {
+            /** Text */
+            text: string;
+        };
         /** SecretOut */
         SecretOut: {
             /** Name */
@@ -1283,6 +1412,27 @@ export interface components {
              * @default Shown once. Store it now; it cannot be retrieved again.
              */
             note: string;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /** Messages */
+            messages: components["schemas"]["MessageOut"][];
+            /** Draft Definition */
+            draft_definition: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -3246,6 +3396,158 @@ export interface operations {
             };
         };
     };
+    start_api_ai_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    get_api_ai_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_api_ai_sessions__session_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_ai_sessions__session_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_api_ai_sessions__session_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trigger_api_hooks__token__post: {
         parameters: {
             query?: never;
@@ -3322,7 +3624,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__put: {
+    receive_demo_receiver__rest__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3353,7 +3655,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__put: {
+    receive_demo_receiver__rest__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3384,7 +3686,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__put: {
+    receive_demo_receiver__rest__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3415,7 +3717,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__put: {
+    receive_demo_receiver__rest__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3446,7 +3748,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__put: {
+    receive_demo_receiver__rest__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3477,7 +3779,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_put: {
+    receive_demo_receiver_get: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3508,7 +3810,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_put: {
+    receive_demo_receiver_get: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3539,7 +3841,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_put: {
+    receive_demo_receiver_get: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3570,7 +3872,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_put: {
+    receive_demo_receiver_get: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3601,7 +3903,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_put: {
+    receive_demo_receiver_get: {
         parameters: {
             query?: {
                 rest?: string;
