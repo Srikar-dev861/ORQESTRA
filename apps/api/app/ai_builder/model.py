@@ -1,4 +1,5 @@
 """The language-model boundary. Server-side only: the key never leaves the backend (A8-1)."""
+import asyncio
 import logging
 import time
 from typing import Protocol
@@ -25,15 +26,22 @@ class GeminiClient:
     async def generate(self, system: str, turns: list[dict], schema: dict) -> str:
         t = self._types
         contents = [t.Content(role=x["role"], parts=[t.Part(text=x["text"])]) for x in turns]
+        from google.genai import errors
         started = time.monotonic()
-        try:
-            resp = await self._client.aio.models.generate_content(
-                model=self.model, contents=contents,
-                config=t.GenerateContentConfig(system_instruction=system, temperature=0.2,
-                                               response_mime_type="application/json", response_json_schema=schema))
-        except Exception as e:  # never log prompts, replies or the key; only the failure class
-            log.warning("model call failed: %s", type(e).__name__)
-            raise AppError(502, "ai_unavailable", "the AI service did not respond; try again") from None
+        cfg = t.GenerateContentConfig(system_instruction=system, temperature=0.2,
+                                      response_mime_type="application/json", response_json_schema=schema)
+        for attempt in range(3):
+            try:
+                resp = await self._client.aio.models.generate_content(model=self.model, contents=contents, config=cfg)
+                break
+            except errors.ServerError as e:  # overloaded or transient: short backoff, then give up
+                log.warning("model call failed: ServerError %s (attempt %d)", getattr(e, "code", "?"), attempt + 1)
+                if attempt == 2:
+                    raise AppError(502, "ai_unavailable", "the AI service is busy; try again in a moment") from None
+                await asyncio.sleep(1.5 * (attempt + 1))
+            except Exception as e:  # never log prompts, replies or the key; only the failure class
+                log.warning("model call failed: %s %s", type(e).__name__, getattr(e, "code", ""))
+                raise AppError(502, "ai_unavailable", "the AI service did not respond; try again") from None
         log.info("model call ok model=%s ms=%d", self.model, (time.monotonic() - started) * 1000)
         return resp.text or ""
 
