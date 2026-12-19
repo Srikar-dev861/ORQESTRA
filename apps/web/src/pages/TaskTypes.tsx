@@ -1,3 +1,4 @@
+import { ConfirmButton } from "../components/ConfirmButton";
 import { StatusBadge } from "../components/RunStatus";
 import { ActionIcon, Button, Checkbox, Group, Modal, Paper, Select, Stack, Table, TagsInput, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
@@ -50,7 +51,8 @@ export function TaskTypesPage() {
                 <Table.Td><StatusBadge status={t.archived ? "archived" : "active"} /></Table.Td>
                 <Table.Td><Group gap="xs" justify="flex-end">
                   <Button size="xs" variant="default" onClick={() => setEditing({ id: t.id, name: t.name, fields: t.fields as Field[] })}>Edit</Button>
-                  {!t.archived && <Button size="xs" variant="subtle" color="gray" onClick={() => archive.mutate(t.id)}>Archive</Button>}
+                  {!t.archived && <ConfirmButton label="Archive" loading={archive.isPending} onConfirm={() => archive.mutate(t.id)}
+                    message={<>Archive <b>{t.name}</b>? New task steps can no longer use it. Existing tasks are not affected.</>} />}
                 </Group></Table.Td>
               </Table.Tr>
             ))}

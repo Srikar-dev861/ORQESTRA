@@ -1,4 +1,6 @@
-import { Badge, Button, Group, Modal, Paper, PasswordInput, Select, Stack, Table, TextInput } from "@mantine/core";
+import { ConfirmButton } from "../components/ConfirmButton";
+import { StatusBadge } from "../components/RunStatus";
+import { Button, Group, Modal, Paper, PasswordInput, Select, Stack, Table, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -36,10 +38,11 @@ export function UsersPage() {
                 <Table.Td fw={500}>{u.display_name}</Table.Td>
                 <Table.Td>{u.email}</Table.Td>
                 <Table.Td>{u.role === "org_admin" ? "Admin" : "User"}</Table.Td>
-                <Table.Td><Badge variant="light" color={u.is_active ? "green" : "gray"}>{u.is_active ? "Active" : "Deactivated"}</Badge></Table.Td>
+                <Table.Td><StatusBadge status={u.is_active ? "active" : "deactivated"} /></Table.Td>
                 <Table.Td>{fmt(u.created_at)}</Table.Td>
                 <Table.Td>{u.is_active && u.id !== me.data?.user.id &&
-                  <Button size="xs" variant="subtle" color="red" onClick={() => deactivate.mutate(u.id)}>Deactivate</Button>}</Table.Td>
+                  <ConfirmButton label="Deactivate" loading={deactivate.isPending} onConfirm={() => deactivate.mutate(u.id)}
+                    message={<>Deactivate <b>{u.display_name}</b>? They can no longer sign in, and their open tasks will need reassignment.</>} />}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

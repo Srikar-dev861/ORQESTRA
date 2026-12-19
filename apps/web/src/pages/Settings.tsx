@@ -1,3 +1,4 @@
+import { ConfirmButton } from "../components/ConfirmButton";
 import { StatusBadge } from "../components/RunStatus";
 import { Alert, Button, Code, CopyButton, Group, Modal, Paper, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
@@ -74,7 +75,8 @@ export function SettingsPage() {
                 <Table.Td>{s.purpose.replace("_", " ")}</Table.Td>
                 <Table.Td>{fmt(s.rotated_at ?? s.created_at)}</Table.Td>
                 <Table.Td><StatusBadge status={s.revoked_at ? "revoked" : "active"} /></Table.Td>
-                <Table.Td>{s.purpose === "credential" && !s.revoked_at && <Button size="xs" variant="subtle" color="red" onClick={() => revoke.mutate(s.name)}>Revoke</Button>}</Table.Td>
+                <Table.Td>{s.purpose === "credential" && !s.revoked_at && <ConfirmButton label="Revoke" loading={revoke.isPending} onConfirm={() => revoke.mutate(s.name)}
+                  message={<>Revoke <b>{s.name}</b>? Webhooks that use it will fail until you save a new value.</>} />}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

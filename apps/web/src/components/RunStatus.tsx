@@ -17,6 +17,8 @@ const OTHER: Record<string, { label: string; color: string }> = {
   disabled: { label: "Disabled", color: "gray" },
   revoked: { label: "Revoked", color: "gray" },
   archived: { label: "Archived", color: "gray" },
+  draft: { label: "Draft", color: "gray" },
+  deactivated: { label: "Deactivated", color: "gray" },
   waiting: { label: "Waiting", color: "yellow" },
 };
 
