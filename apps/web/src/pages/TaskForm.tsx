@@ -70,7 +70,7 @@ export function TaskFormPage() {
     <Stack maw={760} gap="md">
       <Group justify="space-between">
         <Group gap="sm">
-          <Button component={Link} to="/tasks" variant="subtle" color="gray" size="xs" leftSection={<IconArrowLeft size={14} />}>Tasks</Button>
+          <Button component={Link} to="/tasks" variant="subtle" color="gray" size="xs" leftSection={<IconArrowLeft size={14} stroke={1.75} />}>Tasks</Button>
           <Title order={1}>{t.title}</Title>
           <StatusBadge status={t.status} />
         </Group>

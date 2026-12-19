@@ -28,7 +28,7 @@ export function UsersPage() {
     onError: (e) => notifications.show({ message: errorMessage(e), color: "red" }),
   });
   return (
-    <Page title="Users" subtitle="People in your organisation" actions={<Button leftSection={<IconPlus size={16} />} onClick={ctl.open}>New user</Button>}>
+    <Page title="Users" subtitle="People in your organisation" actions={<Button leftSection={<IconPlus size={16} stroke={1.75} />} onClick={ctl.open}>New user</Button>}>
       <Paper>
         <Table>
           <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Email</Table.Th><Table.Th>Role</Table.Th><Table.Th>Status</Table.Th><Table.Th>Created</Table.Th><Table.Th /></Table.Tr></Table.Thead>

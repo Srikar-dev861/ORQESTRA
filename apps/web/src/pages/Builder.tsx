@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, errorMessage, unwrap } from "../api/client";
+import { AiDock } from "../builder/AiDock";
 import { ConfigPanel } from "../builder/ConfigPanel";
 import { nodeTypes, type FlowNodeData } from "../builder/FlowNode";
 import { styledEdge, toDefinition, toFlow } from "../builder/convert";
@@ -52,6 +53,20 @@ function Builder() {
   const [validMsg, setValidMsg] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [quick, setQuick] = useState<QuickAdd | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+
+  /** Load an AI proposal into the editor as unsaved changes. Saving still goes through Save draft. */
+  const applyProposal = (d: Definition) => {
+    const f = toFlow(d);
+    setNodes(f.nodes);
+    setEdges(f.edges);
+    setSelected(null);
+    setIssues([]);
+    setValidMsg(null);
+    setDirty(true);
+    setTimeout(() => rf.fitView({ padding: "32px", maxZoom: 1, duration: 250 }), 50);
+    notifications.show({ message: "Proposal loaded. Review it, then Save draft to keep it." });
+  };
 
   // Load once per workflow fetch.
   useEffect(() => {
@@ -266,9 +281,9 @@ function Builder() {
             {(issues.length > 0 || validMsg) && (
               <Panel position="top-center">
                 {validMsg ? (
-                  <Alert color="green" icon={<IconCheck size={16} />} p="xs" withCloseButton onClose={() => setValidMsg(null)} className={classes.notice}>{validMsg}</Alert>
+                  <Alert color="green" icon={<IconCheck size={16} stroke={1.75} />} p="xs" withCloseButton onClose={() => setValidMsg(null)} className={classes.notice}>{validMsg}</Alert>
                 ) : (
-                  <Alert color="red" icon={<IconAlertTriangle size={16} />} p="xs" className={classes.notice}
+                  <Alert color="red" icon={<IconAlertTriangle size={16} stroke={1.75} />} p="xs" className={classes.notice}
                     title={`${issues.length} problem${issues.length > 1 ? "s" : ""} to fix before publishing`}>
                     <ScrollArea.Autosize mah={96}>
                       {issues.map((i, k) => (
@@ -299,6 +314,8 @@ function Builder() {
               ))}
             </Paper>
           )}
+          <AiDock open={aiOpen} onOpenChange={setAiOpen} onApply={applyProposal}
+            canvasHasSteps={nodes.some((n) => n.data.node.type !== "trigger")} />
         </div>
 
         <aside className={classes.inspector} aria-label="Step settings">

@@ -61,13 +61,13 @@ export function RunDetailPage() {
       </Stack>
 
       {openTask && (
-        <Alert color="blue" icon={<IconPlayerPause size={16} />} p="sm">
+        <Alert color="blue" icon={<IconPlayerPause size={16} stroke={1.75} />} p="sm">
           Waiting for <b>{openTask.assignee_name ?? "an assignee (needs reassignment)"}</b> to complete{" "}
           <Anchor component={Link} to={`/tasks/${openTask.id}`}>{openTask.title}</Anchor>.
         </Alert>
       )}
       {r.error != null && (
-        <Alert color="red" icon={<IconAlertTriangle size={16} />} title="Run error" p="sm"><Json value={r.error} /></Alert>
+        <Alert color="red" icon={<IconAlertTriangle size={16} stroke={1.75} />} title="Run error" p="sm"><Json value={r.error} /></Alert>
       )}
 
       <Paper p="md">
@@ -94,8 +94,8 @@ export function RunDetailPage() {
               <Text size="xs" c="dimmed">Replay with <Kbd size="xs">←</Kbd> <Kbd size="xs">→</Kbd></Text>
             </Stack>
             <Group gap={4}>
-              <Tooltip label="Previous step"><Button variant="default" size="xs" px={8} disabled={r.nodes.length === 0 || (step ?? 0) <= 0} onClick={() => setStep((s) => Math.max((s ?? 1) - 1, 0))} aria-label="Previous step"><IconChevronLeft size={16} /></Button></Tooltip>
-              <Tooltip label="Next step"><Button variant="default" size="xs" px={8} disabled={r.nodes.length === 0 || (step ?? -1) >= r.nodes.length - 1} onClick={() => setStep((s) => Math.min((s ?? -1) + 1, r.nodes.length - 1))} aria-label="Next step"><IconChevronRight size={16} /></Button></Tooltip>
+              <Tooltip label="Previous step"><Button variant="default" size="xs" px={8} disabled={r.nodes.length === 0 || (step ?? 0) <= 0} onClick={() => setStep((s) => Math.max((s ?? 1) - 1, 0))} aria-label="Previous step"><IconChevronLeft size={16} stroke={1.75} /></Button></Tooltip>
+              <Tooltip label="Next step"><Button variant="default" size="xs" px={8} disabled={r.nodes.length === 0 || (step ?? -1) >= r.nodes.length - 1} onClick={() => setStep((s) => Math.min((s ?? -1) + 1, r.nodes.length - 1))} aria-label="Next step"><IconChevronRight size={16} stroke={1.75} /></Button></Tooltip>
             </Group>
           </Group>
           <ol className={classes.list}>
