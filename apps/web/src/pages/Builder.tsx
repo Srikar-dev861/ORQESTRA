@@ -18,6 +18,8 @@ import { HANDLES, defaultConfig } from "../builder/types";
 import { useFormatTime } from "../lib/hooks";
 import classes from "./Builder.module.css";
 
+const DRAG_TYPE = "application/x-orqestra-step";
+
 export function BuilderPage() {
   return <ReactFlowProvider><Builder /></ReactFlowProvider>;
 }
@@ -141,11 +143,14 @@ function Builder() {
     return HANDLES[n.data.node.type].find((h) => !edges.some((e) => e.source === nodeId && (e.sourceHandle ?? "next") === h.id))?.id;
   };
 
-  const addNode = (type: NodeType, prefix: string, at?: { position: { x: number; y: number }; source: string; handle: string }) => {
+  const addNode = (type: NodeType, prefix: string, at?: { position: { x: number; y: number }; source: string; handle: string }, drop?: { x: number; y: number }) => {
     const nid = nextId(prefix);
     let position: { x: number; y: number };
     let from: { source: string; handle: string } | undefined = at ? { source: at.source, handle: at.handle } : undefined;
-    if (at) {
+    if (drop) {
+      // Dragged from the toolbar: place it where it was dropped, unconnected.
+      position = { x: drop.x - NODE_W / 2, y: drop.y - 40 };
+    } else if (at) {
       position = { x: at.position.x, y: at.position.y - 50 };
     } else {
       const anchorId = selected ?? nodes.find((n) => n.data.node.type === "trigger")?.id;
@@ -176,8 +181,7 @@ function Builder() {
     setQuick(null);
     // React Flow applies the click selection after this handler; settle it on the new step.
     setTimeout(() => setNodes((ns) => ns.map((n) => (n.selected === (n.id === nid) ? n : { ...n, selected: n.id === nid }))), 0);
-    const z = rf.getZoom();
-    rf.setCenter(position.x + NODE_W / 2, position.y + 60, { zoom: z, duration: 250 });
+    if (!drop) rf.setCenter(position.x + NODE_W / 2, position.y + 60, { zoom: rf.getZoom(), duration: 250 });
   };
 
   const updateNode = (n: DefNode) => {
@@ -264,6 +268,13 @@ function Builder() {
             onNodeClick={(_, n) => { setSelected(n.id); setQuick(null); }} onPaneClick={() => { setSelected(null); setQuick(null); }}
             onNodesDelete={(ds) => { if (ds.some((d) => d.id === selected)) setSelected(null); }}
             onMoveStart={() => setQuick(null)}
+            onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
+            onDrop={(e) => {
+              const p = PALETTE.find((x) => x.type === e.dataTransfer.getData(DRAG_TYPE));
+              if (!p) return;
+              e.preventDefault();
+              addNode(p.type, p.prefix, undefined, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+            }}
             deleteKeyCode={["Backspace", "Delete"]} fitView fitViewOptions={{ padding: "32px", maxZoom: 1 }} proOptions={{ hideAttribution: true }}
             snapToGrid snapGrid={[8, 8]} connectionLineType={ConnectionLineType.Bezier} connectionLineStyle={{ stroke: "#0D5462", strokeWidth: 2 }}
             connectionRadius={28} minZoom={0.15} maxZoom={1.75} defaultEdgeOptions={{ interactionWidth: 24 }}>
@@ -272,8 +283,9 @@ function Builder() {
               <Paper className={classes.palette} p={4} shadow="xs">
                 <Text size="xs" c="dimmed" px={8}>Add step</Text>
                 {PALETTE.map((p) => (
-                  <Tooltip key={p.type} label={<>Add {p.label.toLowerCase()} <Kbd size="xs">{p.key}</Kbd></>}>
-                    <UnstyledButton className={classes.paletteBtn} onClick={() => addNode(p.type, p.prefix)}>
+                  <Tooltip key={p.type} label={<>Click or drag to add {p.label.toLowerCase()} <Kbd size="xs">{p.key}</Kbd></>}>
+                    <UnstyledButton className={classes.paletteBtn} onClick={() => addNode(p.type, p.prefix)}
+                      draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, p.type); e.dataTransfer.effectAllowed = "move"; }}>
                       <p.icon size={16} stroke={1.75} /> {p.label}
                     </UnstyledButton>
                   </Tooltip>
@@ -330,7 +342,7 @@ function Builder() {
                   <Text size="sm" c="dimmed">Select a step to edit it here.</Text>
                 </Stack>
                 <Stack gap="xs">
-                  <Text size="sm"><b>Add a step.</b> Use the toolbar or press <Kbd size="xs">C</Kbd> <Kbd size="xs">W</Kbd> <Kbd size="xs">T</Kbd>. It's placed after the selected step and connected to its next free output.</Text>
+                  <Text size="sm"><b>Add a step.</b> Use the toolbar or press <Kbd size="xs">C</Kbd> <Kbd size="xs">W</Kbd> <Kbd size="xs">T</Kbd>. It's placed after the selected step and connected to its next free output. Or drag a toolbar button onto the canvas to drop a step exactly there.</Text>
                   <Text size="sm"><b>Connect.</b> Drag from an output on the right of a step to another step. Drop on empty canvas to add a new step there.</Text>
                   <Text size="sm"><b>Remove.</b> Select a step or a line and press <Kbd size="xs">Delete</Kbd>.</Text>
                   <Text size="sm" c="dimmed">Conditions need both true and false connected; tasks need completed and rejected.</Text>

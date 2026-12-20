@@ -132,7 +132,7 @@ Do steps 1 to 5 of [Run it locally](#run-it-locally-windows-docker-desktop) firs
 
 1. Log out, open http://localhost:5173/login, and sign in to organisation `acme` as `admin@acme.test` / `Passw0rd!`.
 2. **Workflows → New workflow**, give it a name, and click **Create**. The canvas starts with the **API trigger** node, and the right panel shows its **Trigger URL**.
-3. Click a step, then a toolbar button: the new step is placed after the selected one and connected to its first free output. Click a step to configure it in the right panel. You can also connect steps by dragging from a coloured output dot to another step's input dot:
+3. Click a step, then a toolbar button: the new step is placed after the selected one and connected to its first free output. You can also drag a toolbar button onto the canvas to drop a step where you let go. Click a step to configure it in the right panel. You can also connect steps by dragging from a coloured output dot to another step's input dot:
    - **Condition**: set **Rule 1: value** to `{{trigger.payload.priority}}`, **Operator** `==`, **Compare with** `high`. Connect the trigger to it.
    - **Webhook** on the condition's **true** output: method `POST`, URL `http://api:8000/demo/receiver/hello`. This is the built-in demo receiver, the one private address allowed past the SSRF block.
    - A second **Webhook** on the **false** output, URL `http://api:8000/demo/receiver/low`.
@@ -349,4 +349,5 @@ The AI tests use a scripted fake model, so they need no key and no network.
 ## Deliverables
 
 - Architecture document: `docs/architecture.pdf`
+- Step-by-step demo guide with screenshots: `docs/demo-guide.pdf`
 - Source archive: `git archive --format=zip -o orqestra.zip HEAD`
