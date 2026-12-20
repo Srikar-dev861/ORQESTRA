@@ -17,8 +17,9 @@ from ..core.deps import client_ip
 from ..core.errors import AppError
 from ..core.models import TenantSecret, WorkflowRun
 from ..core.redis import fixed_window, get_redis
-from ..core.security import sha256_hex, sign_payload
+from ..core.security import sign_payload
 from ..runtime.queue import enqueue
+from .idempotency import request_hash, resolve_duplicate, validate_key
 
 router = APIRouter(prefix="/hooks", tags=["trigger"])
 SIGNATURE_WINDOW = 300
@@ -89,15 +90,14 @@ async def trigger(token: str, request: Request, x_signature: str | None = Header
         raise AppError(400, "invalid_json", "body must be a JSON object")
     if not isinstance(payload, dict):
         raise AppError(400, "invalid_json", "body must be a JSON object")
-    if idempotency_key is not None and not (1 <= len(idempotency_key) <= 128):
-        raise AppError(400, "invalid_idempotency_key", "Idempotency-Key must be 1 to 128 characters")
+    idempotency_key = validate_key(idempotency_key)
     mode = "sync" if (x_mode or request.query_params.get("mode", "")).lower() == "sync" else "async"
     try:
         await get_redis().ping()
     except Exception:
         raise AppError(503, "queue_unavailable", "queue is unavailable, retry later", headers={"Retry-After": "5"})
 
-    req_hash = sha256_hex(body)
+    req_hash = request_hash(body)
     run_id = uuid.uuid4()
     async with tenant_session(wf["tenant_id"]) as s:
         inserted = (await s.execute(text(
@@ -111,10 +111,9 @@ async def trigger(token: str, request: Request, x_signature: str | None = Header
         if inserted is None:
             existing = (await s.execute(select(WorkflowRun).where(WorkflowRun.workflow_id == wf["workflow_id"],
                                                                   WorkflowRun.idempotency_key == idempotency_key))).scalar_one()
-            if existing.request_hash != req_hash:
-                raise AppError(409, "idempotency_conflict", "this Idempotency-Key was already used with a different body")
-            return JSONResponse(_run_body(existing, st.public_base_url, token), status_code=200 if existing.status in
-                                ("succeeded", "failed", "cancelled", "paused") else 202, headers={"Idempotent-Replay": "true"})
+            code = resolve_duplicate(existing.request_hash, req_hash, existing.status)
+            return JSONResponse(_run_body(existing, st.public_base_url, token), status_code=code,
+                                headers={"Idempotent-Replay": "true"})
     await enqueue("run_workflow", str(wf["tenant_id"]), str(run_id), _job_id=f"run:{run_id}")
 
     if mode == "sync":
