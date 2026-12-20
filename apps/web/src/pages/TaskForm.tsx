@@ -13,10 +13,20 @@ import { ReassignModal } from "./Tasks";
 
 type Field = { key: string; label: string; type: string; required: boolean; default?: unknown; options?: string[] };
 
+// Matches the API's hard limit. Checked here first so an oversized file never starts uploading:
+// behind some proxies the server's 413 arrives as a dropped connection mid-upload.
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
 async function uploadFile(taskId: string, file: File) {
-  const res = await fetch(`/api/tasks/${taskId}/files?filename=${encodeURIComponent(file.name)}`, {
-    method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${auth.get()?.token}` },
-  });
+  if (file.size > MAX_FILE_BYTES) throw new ApiError(413, "file_too_large", "File is larger than 5 MB.");
+  let res: Response;
+  try {
+    res = await fetch(`/api/tasks/${taskId}/files?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${auth.get()?.token}` },
+    });
+  } catch {
+    throw new ApiError(0, "upload_failed", "Upload failed. Check the file is under 5 MB and try again.");
+  }
   const data = await res.json();
   if (!res.ok) throw new ApiError(res.status, data?.error?.code, data?.error?.message ?? "Upload failed");
   return data as { id: string; filename: string };
