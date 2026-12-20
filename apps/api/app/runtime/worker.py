@@ -6,6 +6,7 @@ from arq import cron
 
 from .queue import redis_settings
 from .run_job import execute, setup_checkpointer
+from .sweeper import prune_checkpoints as _prune
 from .sweeper import purge_tenant as _purge
 from .sweeper import sweep as _sweep
 
@@ -28,13 +29,18 @@ async def sweep(ctx) -> int:
     return await _sweep()
 
 
+async def prune_checkpoints(ctx) -> int:
+    return await _prune()
+
+
 async def startup(ctx) -> None:
     await setup_checkpointer()
 
 
 class WorkerSettings:
-    functions = [run_workflow, resume_run, purge_tenant, sweep]
-    cron_jobs = [cron(sweep, second=0, run_at_startup=True)]
+    functions = [run_workflow, resume_run, purge_tenant, sweep, prune_checkpoints]
+    cron_jobs = [cron(sweep, second=0, run_at_startup=True),
+                 cron(prune_checkpoints, minute=17, second=30, run_at_startup=True)]  # hourly checkpoint retention
     on_startup = startup
     redis_settings = redis_settings()
     keep_result = 0          # job ids can be reused once a job finishes

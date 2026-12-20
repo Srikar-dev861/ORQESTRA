@@ -16,6 +16,7 @@ from ..core.config import get_settings
 from ..core.crypto import decrypt
 from ..core.db import tenant_session
 from ..core.models import HumanTask, NodeRun, Notification, TaskType, Tenant, TenantSecret, User, WorkflowRun
+from ..core.mailer import send_email
 from . import http
 
 log = logging.getLogger("mint.runtime")
@@ -82,7 +83,9 @@ class RunDeps:
         return decrypt(sec.value_enc)
 
     async def ensure_task(self, node_id: str, spec: dict) -> dict:
-        """One task per (run, node). Creates it, its waiting node row and the assignee's notification once."""
+        """One task per (run, node). Creates it, its waiting node row and the assignee's notification once,
+        then emails the assignee after the transaction commits."""
+        mail = None
         async with self._owned() as s:
             existing = (await s.execute(select(HumanTask).where(HumanTask.run_id == self.run_uuid,
                                                                 HumanTask.node_id == node_id))).scalar_one_or_none()
@@ -108,20 +111,31 @@ class RunDeps:
             await s.execute(stmt.on_conflict_do_update(index_elements=["run_id", "node_id", "attempt"],
                                                        set_={"status": "waiting"}))
             if assignee:
-                await notify_task(s, self.tenant_id, task, assignee)
-            return {"id": str(task.id)}
+                mail = await notify_task(s, self.tenant_id, task, assignee)
+            result = {"id": str(task.id)}
+        if mail:
+            await send_email(**mail)
+        return result
 
     async def sleep(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
 
 
-async def notify_task(s, tenant_id: uuid.UUID, task: HumanTask, user_id: uuid.UUID) -> None:
+async def notify_task(s, tenant_id: uuid.UUID, task: HumanTask, user_id: uuid.UUID) -> dict | None:
+    """Saves the in-app notification once per (task, user). Returns the email to send after commit,
+    or None when this assignment was already notified."""
     link = f"{get_settings().app_base_url}/tasks/{task.id}"
     stmt = insert(Notification).values(tenant_id=tenant_id, user_id=user_id, kind="task_assigned",
                                        dedupe_key=f"task_assigned:{task.id}:{user_id}",
                                        payload={"task_id": str(task.id), "title": task.title, "link": f"/tasks/{task.id}"})
-    await s.execute(stmt.on_conflict_do_nothing(index_elements=["tenant_id", "dedupe_key"]))
-    log.info("email stub: task '%s' assigned to user %s, link %s", task.title, user_id, link)
+    created = (await s.execute(stmt.on_conflict_do_nothing(index_elements=["tenant_id", "dedupe_key"])
+                               .returning(Notification.id))).first()
+    if created is None:
+        return None
+    user = (await s.execute(select(User).where(User.id == user_id))).scalar_one()
+    return {"to": user.email, "subject": f"Task assigned: {task.title}",
+            "text": f"Hi {user.display_name},\n\nA task is waiting for you in ORQESTRA:\n\n  {task.title}\n\n"
+                    f"Open it here: {link}\n"}
 
 
 def _json(v: Any) -> str | None:

@@ -26,6 +26,7 @@ class TenantOut(BaseModel):
     slug: str
     status: str
     rate_limit_per_min: int
+    max_concurrent_runs: int
     created_at: dt.datetime
 
 
@@ -34,6 +35,7 @@ class TenantCreateIn(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9-]{3,40}$")
     timezone: str = "UTC"
     rate_limit_per_min: int = Field(default=60, ge=1, le=100000)
+    max_concurrent_runs: int = Field(default=10, ge=1, le=1000)
     admin: UserCreateIn
 
     @field_validator("timezone")
@@ -45,12 +47,13 @@ class TenantCreateIn(BaseModel):
 
 
 class TenantPatchIn(BaseModel):
-    rate_limit_per_min: int = Field(ge=1, le=100000)
+    rate_limit_per_min: int | None = Field(default=None, ge=1, le=100000)
+    max_concurrent_runs: int | None = Field(default=None, ge=1, le=1000)
 
 
 def tenant_out(t: Tenant) -> TenantOut:
     return TenantOut(id=t.id, name=t.name, slug=t.slug, status=t.status, rate_limit_per_min=t.rate_limit_per_min,
-                     created_at=t.created_at)
+                     max_concurrent_runs=t.max_concurrent_runs, created_at=t.created_at)
 
 
 async def _get_tenant(s, tenant_id: uuid.UUID, lock: bool = False) -> Tenant:
@@ -75,7 +78,8 @@ async def list_tenants(ctx: Platform_):
 async def create_tenant(body: TenantCreateIn, ctx: Platform_):
     if (await ctx.s.execute(select(Tenant.id).where(Tenant.slug == body.slug))).first():
         raise conflict("slug_taken", "slug already in use")
-    t = Tenant(name=body.name, slug=body.slug, rate_limit_per_min=body.rate_limit_per_min)
+    t = Tenant(name=body.name, slug=body.slug, rate_limit_per_min=body.rate_limit_per_min,
+               max_concurrent_runs=body.max_concurrent_runs)
     ctx.s.add(t)
     await ctx.s.flush()
     await set_tenant(ctx.s, t.id)
@@ -123,11 +127,15 @@ async def delete_tenant(tenant_id: uuid.UUID, ctx: Platform_):
 @router.patch("/platform/tenants/{tenant_id}", response_model=TenantOut)
 async def patch_tenant(tenant_id: uuid.UUID, body: TenantPatchIn, ctx: Platform_):
     t = await _get_tenant(ctx.s, tenant_id, lock=True)
-    old = t.rate_limit_per_min
-    t.rate_limit_per_min = body.rate_limit_per_min
     await set_tenant(ctx.s, t.id)
-    audit(ctx.s, tenant_id=t.id, actor_type="platform", actor_id=ctx.admin.id, action="tenant.rate_limit_changed",
-          entity_type="tenant", entity_id=t.id, changes={"from": old, "to": body.rate_limit_per_min})
+    if body.rate_limit_per_min is not None and body.rate_limit_per_min != t.rate_limit_per_min:
+        old, t.rate_limit_per_min = t.rate_limit_per_min, body.rate_limit_per_min
+        audit(ctx.s, tenant_id=t.id, actor_type="platform", actor_id=ctx.admin.id, action="tenant.rate_limit_changed",
+              entity_type="tenant", entity_id=t.id, changes={"from": old, "to": body.rate_limit_per_min})
+    if body.max_concurrent_runs is not None and body.max_concurrent_runs != t.max_concurrent_runs:
+        old, t.max_concurrent_runs = t.max_concurrent_runs, body.max_concurrent_runs
+        audit(ctx.s, tenant_id=t.id, actor_type="platform", actor_id=ctx.admin.id, action="tenant.run_quota_changed",
+              entity_type="tenant", entity_id=t.id, changes={"from": old, "to": body.max_concurrent_runs})
     await ctx.s.commit()
     return tenant_out(t)
 

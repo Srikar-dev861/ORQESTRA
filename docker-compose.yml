@@ -23,6 +23,10 @@ services:
     ports: ["${REDIS_PORT:-6379}:6379"]
     volumes: [redisdata:/data]
 
+  mailpit:  # catches task-assignment emails; open http://localhost:8025 to read them
+    image: axllent/mailpit:v1.21
+    ports: ["${MAIL_UI_PORT:-8025}:8025"]
+
   api:
     build: ./apps/api
     env_file: .env
@@ -33,6 +37,9 @@ services:
       DATABASE_URL_LG: postgresql://lg_rw:${LG_DB_PASSWORD:-lg_dev}@postgres:5432/mint
       REDIS_URL: redis://redis:6379/0
       DEMO_RECEIVER_URL: http://api:8000/demo/receiver
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     ports: ["${API_PORT:-8000}:8000"]
     depends_on:
