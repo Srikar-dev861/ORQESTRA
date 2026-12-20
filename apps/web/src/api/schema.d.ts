@@ -928,17 +928,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver__rest__post"];
+        get: operations["receive_demo_receiver__rest__patch"];
         /** Receive */
-        put: operations["receive_demo_receiver__rest__post"];
+        put: operations["receive_demo_receiver__rest__patch"];
         /** Receive */
-        post: operations["receive_demo_receiver__rest__post"];
+        post: operations["receive_demo_receiver__rest__patch"];
         /** Receive */
-        delete: operations["receive_demo_receiver__rest__post"];
+        delete: operations["receive_demo_receiver__rest__patch"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver__rest__post"];
+        patch: operations["receive_demo_receiver__rest__patch"];
         trace?: never;
     };
     "/demo/receiver": {
@@ -949,17 +949,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver_post"];
+        get: operations["receive_demo_receiver_patch"];
         /** Receive */
-        put: operations["receive_demo_receiver_post"];
+        put: operations["receive_demo_receiver_patch"];
         /** Receive */
-        post: operations["receive_demo_receiver_post"];
+        post: operations["receive_demo_receiver_patch"];
         /** Receive */
-        delete: operations["receive_demo_receiver_post"];
+        delete: operations["receive_demo_receiver_patch"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver_post"];
+        patch: operations["receive_demo_receiver_patch"];
         trace?: never;
     };
     "/demo/received": {
@@ -1382,6 +1382,13 @@ export interface components {
         SayIn: {
             /** Text */
             text: string;
+            /**
+             * Current Definition
+             * @description The builder canvas as it is now. The assistant edits it instead of starting over.
+             */
+            current_definition?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** SecretOut */
         SecretOut: {
@@ -3633,7 +3640,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__post: {
+    receive_demo_receiver__rest__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3664,7 +3671,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__post: {
+    receive_demo_receiver__rest__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3695,7 +3702,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__post: {
+    receive_demo_receiver__rest__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3726,7 +3733,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__post: {
+    receive_demo_receiver__rest__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3757,7 +3764,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__post: {
+    receive_demo_receiver__rest__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3788,7 +3795,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_post: {
+    receive_demo_receiver_patch: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3819,7 +3826,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_post: {
+    receive_demo_receiver_patch: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3850,7 +3857,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_post: {
+    receive_demo_receiver_patch: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3881,7 +3888,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_post: {
+    receive_demo_receiver_patch: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3912,7 +3919,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_post: {
+    receive_demo_receiver_patch: {
         parameters: {
             query?: {
                 rest?: string;

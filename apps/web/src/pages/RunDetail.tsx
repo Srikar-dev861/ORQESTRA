@@ -41,6 +41,7 @@ export function RunDetailPage() {
     return () => window.removeEventListener("keydown", h);
   }, [r?.nodes.length]);
 
+  if (q.isError) return <Alert color="red" title="Run not found">This run does not exist in your organisation.</Alert>;
   if (!r) return <Text c="dimmed">Loading…</Text>;
   const duration = r.finished_at && r.started_at ? `${((+new Date(r.finished_at) - +new Date(r.started_at)) / 1000).toFixed(2)} s` : "—";
   const openTask = r.tasks.find((t) => t.status === "open");

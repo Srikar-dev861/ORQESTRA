@@ -10,10 +10,12 @@ import classes from "./AiDock.module.css";
  * It uses the same session endpoints as the assistant page. "Apply to canvas" only loads the
  * proposal into the editor as unsaved changes; Save draft (the existing endpoint) persists it.
  */
-export function AiDock({ open, onOpenChange, canvasHasSteps, onApply }: {
+export function AiDock({ open, onOpenChange, canvasHasSteps, onApply, current }: {
   open: boolean; onOpenChange: (o: boolean) => void; canvasHasSteps: boolean; onApply: (d: Definition) => void;
+  current: () => Definition;
 }) {
-  const ai = useAiSession(open);
+  // The assistant always sees the canvas as it is now, so "add a reviewer after the webhook" edits these steps.
+  const ai = useAiSession(open, () => current() as unknown as Record<string, unknown>);
   const { session, discard } = ai;
   const [confirm, setConfirm] = useState(false);
   const proposal = session?.draft_definition as unknown as Definition | null | undefined;
@@ -52,7 +54,7 @@ export function AiDock({ open, onOpenChange, canvasHasSteps, onApply }: {
               <Popover.Target><Button size="xs" onClick={() => setConfirm((c) => !c)}>Apply to canvas</Button></Popover.Target>
               <Popover.Dropdown maw={280}>
                 <Stack gap="sm">
-                  <Text size="sm">This replaces the steps on the canvas with the proposal. Nothing is saved until you press Save draft, and reloading the page discards it.</Text>
+                  <Text size="sm">The proposal is built from the steps on your canvas plus the changes you asked for. Applying swaps it in. Nothing is saved until you press Save draft, and reloading the page discards it.</Text>
                   <Group justify="flex-end" gap="xs">
                     <Button size="xs" variant="default" onClick={() => setConfirm(false)}>Cancel</Button>
                     <Button size="xs" onClick={apply}>Replace steps</Button>

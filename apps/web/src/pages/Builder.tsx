@@ -229,6 +229,7 @@ function Builder() {
     return () => window.removeEventListener("keydown", h);
   });
 
+  if (wf.isError) return <Alert color="red" m="lg" title="Workflow not found">This workflow does not exist in your organisation.</Alert>;
   if (!wf.data) return <Text c="dimmed" p="lg">Loading…</Text>;
   const w = wf.data;
 
@@ -315,7 +316,7 @@ function Builder() {
               ))}
             </Paper>
           )}
-          <AiDock open={aiOpen} onOpenChange={setAiOpen} onApply={applyProposal}
+          <AiDock open={aiOpen} onOpenChange={setAiOpen} onApply={applyProposal} current={() => definition}
             canvasHasSteps={nodes.some((n) => n.data.node.type !== "trigger")} />
         </div>
 
