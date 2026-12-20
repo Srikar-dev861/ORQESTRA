@@ -7,7 +7,7 @@ from .models import AuditLog
 
 # Fixed list of audited actions (A2-5, narrowed by A5-8). Values of secrets never appear in `changes`.
 ACTIONS = {
-    "tenant.created", "tenant.suspended", "tenant.reactivated", "tenant.delete_requested", "tenant.rate_limit_changed",
+    "tenant.created", "tenant.suspended", "tenant.reactivated", "tenant.delete_requested", "tenant.rate_limit_changed", "tenant.run_quota_changed",
     "user.created", "user.deactivated", "settings.updated", "secret.rotated", "credential.set", "credential.revoked",
     "workflow.created", "workflow.renamed", "workflow.duplicated", "workflow.archived", "workflow.unarchived",
     "workflow.deleted", "workflow.draft_saved", "workflow.published", "workflow.rolled_back",

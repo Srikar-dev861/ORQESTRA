@@ -66,16 +66,28 @@ async def _finish(tenant_id, run_id, epoch: int, status: str, output: Any = None
         await publish_status(run_id, status)
 
 
-async def _decision(tenant_id, run_id) -> dict | None:
-    """The resume value is always built from the task row, never from the job payload (A6-5)."""
-    async with tenant_session(tenant_id) as s:
-        t = (await s.execute(select(HumanTask).where(HumanTask.run_id == run_id, HumanTask.status.in_(["completed", "rejected"]))
-                             .order_by(HumanTask.completed_at.desc()))).scalars().first()
-        open_task = (await s.execute(select(HumanTask.id).where(HumanTask.run_id == run_id, HumanTask.status == "open"))).first()
-    if t is None or open_task:
-        return None
+def _decision_of(t: HumanTask) -> dict:
     return {"outcome": t.status, "form": t.form_data or {}, "comment": t.comment,
             "completed_by": str(t.completed_by) if t.completed_by else None}
+
+
+async def _decided_tasks(tenant_id, run_id) -> dict[str, dict]:
+    """Decided tasks whose step has not resumed yet, keyed by task id. Resume values are always built
+    from task rows, never from the job payload (A6-5). Parallel branches can hold several at once."""
+    async with tenant_session(tenant_id) as s:
+        rows = (await s.execute(text(
+            "SELECT t.id FROM app.human_tasks t JOIN app.node_runs n "
+            "ON n.run_id = t.run_id AND n.node_id = t.node_id AND n.attempt = 1 "
+            "WHERE t.run_id = :r AND t.status IN ('completed','rejected') AND n.status = 'waiting'"),
+            {"r": run_id})).scalars().all()
+        tasks = (await s.execute(select(HumanTask).where(HumanTask.id.in_(rows)))).scalars().all() if rows else []
+    return {str(t.id): _decision_of(t) for t in tasks}
+
+
+def _resume_map(interrupts, decided: dict[str, dict]) -> dict:
+    """Interrupt id -> decision, for each paused task step whose task has been decided."""
+    return {i.id: decided[i.value["task_id"]] for i in interrupts
+            if isinstance(i.value, dict) and i.value.get("task_id") in decided}
 
 
 async def execute(tenant_id: uuid.UUID, run_id: uuid.UUID, *, is_resume: bool = False, job_try: int = 1) -> str:
@@ -104,8 +116,18 @@ async def execute(tenant_id: uuid.UUID, run_id: uuid.UUID, *, is_resume: bool = 
                     await s.flush()
                     await publish_status(run_id, "cancelled")
                 return "tenant suspended"
-            if run.status == "paused" and await _decision(tenant_id, run_id) is None:
+            if run.status == "paused" and not await _decided_tasks(tenant_id, run_id):
                 return "still waiting for the task"
+            # Per-tenant worker quota: one tenant's burst cannot take every worker slot. The transaction-scoped
+            # advisory lock serialises claims within a tenant so the count cannot race.
+            await s.execute(text("SELECT pg_advisory_xact_lock(hashtext('run-quota:' || :t))"), {"t": str(tenant_id)})
+            limit = (await s.execute(select(Tenant.max_concurrent_runs).where(Tenant.id == tenant_id))).scalar_one()
+            busy = (await s.execute(text("SELECT count(*) FROM app.workflow_runs WHERE status = 'running' AND id <> :id"),
+                                    {"id": run_id})).scalar_one()
+            if busy >= limit:
+                if job_try < 6:
+                    raise Retry(defer=min(30, 2 * job_try))  # try again shortly; the run stays queued or paused
+                return "tenant at its run quota; the sweeper will retry"
             run.status, run.claim_epoch = "running", run.claim_epoch + 1
             run.heartbeat_at = dt.datetime.now(dt.UTC)
             run.started_at = run.started_at or run.heartbeat_at
@@ -121,11 +143,11 @@ async def execute(tenant_id: uuid.UUID, run_id: uuid.UUID, *, is_resume: bool = 
         if not state.values:
             inp: Any = {"trigger": {"payload": payload}, "nodes": {}}
         elif state.interrupts:
-            decision = await _decision(tenant_id, run_id)
-            if decision is None:
+            resume = _resume_map(state.interrupts, await _decided_tasks(tenant_id, run_id))
+            if not resume:
                 await _finish(tenant_id, run_id, epoch, "paused")
                 return "paused"
-            inp = Command(resume=decision)
+            inp = Command(resume=resume)  # only the decided steps resume; any other paused step stays paused
         elif state.next:
             inp = None  # continue from the last checkpoint (crash recovery or after suspension)
         else:

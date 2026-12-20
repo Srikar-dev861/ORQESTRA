@@ -38,6 +38,7 @@ class Tenant(Base):
     slug: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="active")
     rate_limit_per_min: Mapped[int] = mapped_column(Integer, server_default="60")
+    max_concurrent_runs: Mapped[int] = mapped_column(Integer, server_default="10")
     purge_lease_until: Mapped[dt.datetime | None] = mapped_column(TS)
     status_changed_at: Mapped[dt.datetime | None] = mapped_column(TS)
     status_changed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

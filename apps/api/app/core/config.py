@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     sync_wait_seconds: float = 25.0
     sync_max_waiters: int = 50
     ai_turns_per_min: int = 10
+    checkpoint_retention_days: int = 7
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    mail_from: str = "ORQESTRA <no-reply@orqestra.local>"
     seed_platform_email: str = "admin@platform.local"
     seed_platform_password: str = "Admin123!"
 

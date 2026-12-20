@@ -103,7 +103,7 @@ def validate_strict(raw: dict, ctx: ValidationContext) -> tuple[WorkflowDefiniti
     entry = triggers[0].id
 
     # ---- edges ----
-    succ: dict[str, dict[str, str]] = {i: {} for i in ids}
+    succ: dict[str, dict[str, list[str]]] = {i: {} for i in ids}
     preds: dict[str, set[str]] = {i: set() for i in ids}
     for e in wf.edges:
         if e.source not in by_id or e.target not in by_id:
@@ -119,10 +119,10 @@ def validate_strict(raw: dict, ctx: ValidationContext) -> tuple[WorkflowDefiniti
         if e.source == e.target:
             issues.append(Issue("a node cannot connect to itself", e.source))
             continue
-        if e.source_handle in succ[e.source]:
-            issues.append(Issue(f"output '{e.source_handle}' is connected more than once (no parallel branches)", src.id))
+        if e.target in succ[e.source].get(e.source_handle, []):
+            issues.append(Issue(f"output '{e.source_handle}' is connected to '{e.target}' twice", src.id))
             continue
-        succ[e.source][e.source_handle] = e.target
+        succ[e.source].setdefault(e.source_handle, []).append(e.target)
         preds[e.target].add(e.source)
 
     # ---- required outputs (A3-6) ----
@@ -141,7 +141,7 @@ def validate_strict(raw: dict, ctx: ValidationContext) -> tuple[WorkflowDefiniti
 
     def visit(u: str) -> bool:
         state[u] = 1
-        for v in succ[u].values():
+        for v in (t for ts in succ[u].values() for t in ts):
             if state.get(v) == 1:
                 return False
             if v not in state and not visit(v):
@@ -160,6 +160,34 @@ def validate_strict(raw: dict, ctx: ValidationContext) -> tuple[WorkflowDefiniti
     if issues:
         return None, issues
     dom = _dominators(order, preds, entry)
+
+    # ---- parallel branches (one output wired to several steps) ----
+    # Branches run concurrently and the run ends when every branch has ended. Two parallel branches may
+    # not lead into the same step: LangGraph would run that step once per arriving branch.
+    def reach(start: str) -> set[str]:
+        seen, stack = set(), [start]
+        while stack:
+            u = stack.pop()
+            if u not in seen:
+                seen.add(u)
+                stack.extend(t for ts in succ[u].values() for t in ts)
+        return seen
+
+    for n in wf.nodes:
+        for h, targets in succ[n.id].items():
+            if len(targets) < 2:
+                continue
+            covered: set[str] = set()
+            for t in targets:
+                r = reach(t)
+                shared = sorted(r & covered)
+                if shared:
+                    issues.append(Issue(f"parallel branches from output '{h}' both lead to '{shared[0]}'; "
+                                        "parallel branches must end separately", n.id, f"handle:{h}"))
+                    break
+                covered |= r
+    if issues:
+        return None, issues
 
     # ---- per-node config ----
     def check_refs(node_id: str, fieldname: str, value, allow_secrets: bool = False) -> None:
@@ -220,9 +248,13 @@ def validate_strict(raw: dict, ctx: ValidationContext) -> tuple[WorkflowDefiniti
     return (None, issues) if issues else (wf, [])
 
 
+def next_nodes(wf: WorkflowDefinition, node_id: str, outcome: str) -> list[str]:
+    """Traversal rule shared by the compiler and tests: follow every edge for this outcome (several edges
+    mean parallel branches), or end the branch when there is none."""
+    return [e.target for e in wf.edges if e.source == node_id and e.source_handle == outcome]
+
+
 def next_node(wf: WorkflowDefinition, node_id: str, outcome: str) -> str | None:
-    """Traversal rule shared by the compiler and tests: follow the edge for this outcome, or end."""
-    for e in wf.edges:
-        if e.source == node_id and e.source_handle == outcome:
-            return e.target
-    return None
+    """First target for an outcome (kept for callers that only need to know a branch exists)."""
+    targets = next_nodes(wf, node_id, outcome)
+    return targets[0] if targets else None

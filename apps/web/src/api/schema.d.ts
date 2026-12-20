@@ -928,17 +928,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver__rest__get"];
+        get: operations["receive_demo_receiver__rest__post"];
         /** Receive */
-        put: operations["receive_demo_receiver__rest__get"];
+        put: operations["receive_demo_receiver__rest__post"];
         /** Receive */
-        post: operations["receive_demo_receiver__rest__get"];
+        post: operations["receive_demo_receiver__rest__post"];
         /** Receive */
-        delete: operations["receive_demo_receiver__rest__get"];
+        delete: operations["receive_demo_receiver__rest__post"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver__rest__get"];
+        patch: operations["receive_demo_receiver__rest__post"];
         trace?: never;
     };
     "/demo/receiver": {
@@ -949,17 +949,17 @@ export interface paths {
             cookie?: never;
         };
         /** Receive */
-        get: operations["receive_demo_receiver_get"];
+        get: operations["receive_demo_receiver_post"];
         /** Receive */
-        put: operations["receive_demo_receiver_get"];
+        put: operations["receive_demo_receiver_post"];
         /** Receive */
-        post: operations["receive_demo_receiver_get"];
+        post: operations["receive_demo_receiver_post"];
         /** Receive */
-        delete: operations["receive_demo_receiver_get"];
+        delete: operations["receive_demo_receiver_post"];
         options?: never;
         head?: never;
         /** Receive */
-        patch: operations["receive_demo_receiver_get"];
+        patch: operations["receive_demo_receiver_post"];
         trace?: never;
     };
     "/demo/received": {
@@ -1578,6 +1578,11 @@ export interface components {
              * @default 60
              */
             rate_limit_per_min: number;
+            /**
+             * Max Concurrent Runs
+             * @default 10
+             */
+            max_concurrent_runs: number;
             admin: components["schemas"]["UserCreateIn"];
         };
         /** TenantOut */
@@ -1595,6 +1600,8 @@ export interface components {
             status: string;
             /** Rate Limit Per Min */
             rate_limit_per_min: number;
+            /** Max Concurrent Runs */
+            max_concurrent_runs: number;
             /**
              * Created At
              * Format: date-time
@@ -1604,7 +1611,9 @@ export interface components {
         /** TenantPatchIn */
         TenantPatchIn: {
             /** Rate Limit Per Min */
-            rate_limit_per_min: number;
+            rate_limit_per_min?: number | null;
+            /** Max Concurrent Runs */
+            max_concurrent_runs?: number | null;
         };
         /** TokenOut */
         TokenOut: {
@@ -3624,7 +3633,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__get: {
+    receive_demo_receiver__rest__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3655,7 +3664,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__get: {
+    receive_demo_receiver__rest__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3686,7 +3695,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__get: {
+    receive_demo_receiver__rest__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3717,7 +3726,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__get: {
+    receive_demo_receiver__rest__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3748,7 +3757,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver__rest__get: {
+    receive_demo_receiver__rest__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3779,7 +3788,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_get: {
+    receive_demo_receiver_post: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3810,7 +3819,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_get: {
+    receive_demo_receiver_post: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3841,7 +3850,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_get: {
+    receive_demo_receiver_post: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3872,7 +3881,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_get: {
+    receive_demo_receiver_post: {
         parameters: {
             query?: {
                 rest?: string;
@@ -3903,7 +3912,7 @@ export interface operations {
             };
         };
     };
-    receive_demo_receiver_get: {
+    receive_demo_receiver_post: {
         parameters: {
             query?: {
                 rest?: string;

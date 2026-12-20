@@ -37,7 +37,7 @@ export function PlatformTenantsPage() {
       actions={<Button leftSection={<IconPlus size={16} stroke={1.75} />} onClick={createCtl.open}>New tenant</Button>}>
       <Paper>
         <Table>
-          <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Slug</Table.Th><Table.Th>Status</Table.Th><Table.Th>Rate limit</Table.Th><Table.Th w={40} /></Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Slug</Table.Th><Table.Th>Status</Table.Th><Table.Th>Rate limit</Table.Th><Table.Th>Run quota</Table.Th><Table.Th w={40} /></Table.Tr></Table.Thead>
           <Table.Tbody>
             {tenants.data?.map((t) => (
               <Table.Tr key={t.id}>
@@ -45,6 +45,7 @@ export function PlatformTenantsPage() {
                 <Table.Td className="mono">{t.slug}</Table.Td>
                 <Table.Td><Badge color={STATUS_COLOR[t.status] ?? "gray"} variant="light">{t.status}</Badge></Table.Td>
                 <Table.Td>{t.rate_limit_per_min}/min</Table.Td>
+                <Table.Td>{t.max_concurrent_runs} at once</Table.Td>
                 <Table.Td>
                   <Menu position="bottom-end">
                     <Menu.Target><ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${t.name}`}><IconDots size={16} stroke={1.75} /></ActionIcon></Menu.Target>
@@ -74,12 +75,12 @@ export function PlatformTenantsPage() {
 
 function CreateTenantModal({ opened, onClose, onDone }: { opened: boolean; onClose: () => void; onDone: (name: string) => void }) {
   const form = useForm({
-    initialValues: { name: "", slug: "", timezone: "UTC", rate_limit_per_min: 60, admin_name: "", admin_email: "", admin_password: "" },
+    initialValues: { name: "", slug: "", timezone: "UTC", rate_limit_per_min: 60, max_concurrent_runs: 10, admin_name: "", admin_email: "", admin_password: "" },
     validate: { slug: (v) => (/^[a-z0-9-]{3,40}$/.test(v) ? null : "3–40 lowercase letters, digits or dashes"), admin_password: (v) => (v.length >= 8 ? null : "At least 8 characters") },
   });
   const m = useMutation({
     mutationFn: (v: typeof form.values) => unwrap(api.POST("/api/platform/tenants", { body: {
-      name: v.name, slug: v.slug, timezone: v.timezone, rate_limit_per_min: v.rate_limit_per_min,
+      name: v.name, slug: v.slug, timezone: v.timezone, rate_limit_per_min: v.rate_limit_per_min, max_concurrent_runs: v.max_concurrent_runs,
       admin: { email: v.admin_email, display_name: v.admin_name, password: v.admin_password, role: "org_admin" } } })),
     onSuccess: (t) => { form.reset(); onDone(t.name); },
     onError: (e) => notifications.show({ message: errorMessage(e), color: "red" }),
@@ -92,6 +93,7 @@ function CreateTenantModal({ opened, onClose, onDone }: { opened: boolean; onClo
           <TextInput label="Slug" description="Used at sign-in" required {...form.getInputProps("slug")} />
           <Select label="Timezone" data={TZS} searchable {...form.getInputProps("timezone")} />
           <NumberInput label="Trigger rate limit (per minute)" min={1} {...form.getInputProps("rate_limit_per_min")} />
+          <NumberInput label="Runs executing at once" description="Extra runs wait in the queue, so one busy tenant cannot take every worker." min={1} max={1000} {...form.getInputProps("max_concurrent_runs")} />
           <Text fw={500} size="sm" mt="xs">First organisation admin</Text>
           <TextInput label="Name" required {...form.getInputProps("admin_name")} />
           <TextInput label="Email" required {...form.getInputProps("admin_email")} />
