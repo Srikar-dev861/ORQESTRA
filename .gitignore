@@ -10,3 +10,6 @@ apps/web/.vite/
 apps/api/demo-secrets.json
 apps/web/tsconfig.tsbuildinfo
 dump.rdb
+
+# Postman environment holds signing secrets
+postman/*.postman_environment.json

@@ -1,0 +1,581 @@
+{
+  "info": {
+    "name": "ORQESTRA demo",
+    "description": "Signed API triggers (inbound) and the demo receiver (outbound). Make the environment with scripts/postman-env.ps1 after seeding.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Signs every trigger exactly like an external system would (HMAC-SHA256 of \"<unix time>.\" + body).",
+          "// The header X-Secret picks which secret to use: acme_secret or globex_secret. It is removed before sending.",
+          "const cryptoJs = require('crypto-js');",
+          "const pick = pm.request.headers.get('X-Secret');",
+          "if (pick) {",
+          "  const secret = pm.environment.get(pick);",
+          "  if (!secret) { throw new Error('Environment has no ' + pick + '. Import the environment made by scripts/postman-env.ps1.'); }",
+          "  const raw = pm.request.body && pm.request.body.raw ? pm.variables.replaceIn(pm.request.body.raw) : '';",
+          "  const t = Math.floor(Date.now() / 1000);",
+          "  const sig = cryptoJs.HmacSHA256(t + '.' + raw, secret).toString(cryptoJs.enc.Hex);",
+          "  pm.request.headers.remove('X-Secret');",
+          "  pm.request.headers.upsert({ key: 'X-Signature', value: 't=' + t + ',v1=' + sig });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Check",
+      "item": [
+        {
+          "name": "API health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/api/health",
+            "description": "Should return {\"ok\":true}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Inbound: signed triggers",
+      "item": [
+        {
+          "name": "Sync trigger: pauses for approval",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "T-{{n}}"
+              },
+              {
+                "key": "X-Mode",
+                "value": "sync"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "High priority + paid tier: the condition is true, an incident is opened, and the run pauses for Asha's approval.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}\",\n  \"priority\": \"high\",\n  \"tier\": \"pro\",\n  \"customer\": \"Initech\",\n  \"owner_id\": \"{{asha_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('paused', () => pm.expect(pm.response.json().status).to.eql('paused'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Async trigger: returns a run id at once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "T-{{n}}-async"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "No X-Mode header: 202 and a run id immediately. Send it twice: the second answer has the same run_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}-async\",\n  \"priority\": \"high\",\n  \"tier\": \"pro\",\n  \"customer\": \"Initech\",\n  \"owner_id\": \"{{asha_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202', () => pm.expect(pm.response.code).to.be.oneOf([200,202]));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Same key, different body: 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "T-{{n}}-async"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "Reuses the previous request's Idempotency-Key with a different body.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-9999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong secret (Globex's) on Acme's workflow: 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "globex_secret"
+              },
+              {
+                "key": "X-Mode",
+                "value": "sync"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}-badsig\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No signature at all: 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}-nosig\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Low priority: false branch, finishes at once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "T-{{n}}-low"
+              },
+              {
+                "key": "X-Mode",
+                "value": "sync"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}-low\",\n  \"priority\": \"low\",\n  \"tier\": \"free\",\n  \"customer\": \"Hooli\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('succeeded', () => pm.expect(pm.response.json().status).to.eql('succeeded'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Parallel: deal kickoff, two tasks at once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "D-{{n}}"
+              },
+              {
+                "key": "X-Mode",
+                "value": "sync"
+              }
+            ],
+            "url": "{{acme_deal_kickoff}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deal_id\": \"D-{{n}}\",\n  \"customer\": \"Initech\",\n  \"value\": 250000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Run status (signed GET of the last run)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              }
+            ],
+            "url": "{{last_status_url}}",
+            "description": "Polls the run created by the last trigger you sent. Signed with an empty body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Outbound: what the workflow called",
+      "item": [
+        {
+          "name": "Demo receiver: requests it received",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/demo/received",
+            "description": "The built-in receiver records the last 50 outbound webhook calls: method, path, body and the Idempotency-Key header the engine sends."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SSRF: workflow calling the cloud metadata address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "globex_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "SSRF-{{n}}"
+              },
+              {
+                "key": "X-Mode",
+                "value": "sync"
+              }
+            ],
+            "url": "{{globex_blocked_destination}}",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"try metadata\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('blocked', () => pm.expect(pm.response.json().error.code).to.eql('ssrf_blocked'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
