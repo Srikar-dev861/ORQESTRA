@@ -8,10 +8,10 @@ import { useState } from "react";
 import { api, errorMessage, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { Page } from "../components/Page";
+import { timezoneOptions } from "../lib/timezones";
 
 type Tenant = components["schemas"]["TenantOut"];
 const STATUS_COLOR: Record<string, string> = { active: "green", suspended: "orange", deleting: "red" };
-const TZS = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? ["UTC"];
 
 export function PlatformTenantsPage() {
   const qc = useQueryClient();
@@ -91,7 +91,7 @@ function CreateTenantModal({ opened, onClose, onDone }: { opened: boolean; onClo
         <Stack>
           <TextInput label="Organisation name" required {...form.getInputProps("name")} />
           <TextInput label="Slug" description="Used at sign-in" required {...form.getInputProps("slug")} />
-          <Select label="Timezone" data={TZS} searchable {...form.getInputProps("timezone")} />
+          <Select label="Timezone" data={timezoneOptions(form.values.timezone)} searchable {...form.getInputProps("timezone")} />
           <NumberInput label="Trigger rate limit (per minute)" min={1} {...form.getInputProps("rate_limit_per_min")} />
           <NumberInput label="Runs executing at once" description="Extra runs wait in the queue, so one busy tenant cannot take every worker." min={1} max={1000} {...form.getInputProps("max_concurrent_runs")} />
           <Text fw={500} size="sm" mt="xs">First organisation admin</Text>
