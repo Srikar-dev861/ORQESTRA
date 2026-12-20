@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import { api, errorMessage, unwrap } from "../api/client";
 import { Page } from "../components/Page";
 import { useFormatTime } from "../lib/hooks";
+import { timezoneOptions } from "../lib/timezones";
 
-const TZS = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? ["UTC"];
 
 export function SettingsPage() {
   const qc = useQueryClient();
@@ -48,7 +48,7 @@ export function SettingsPage() {
       <Paper p="md">
         <Title order={3} mb="sm">General</Title>
         <Group align="flex-end">
-          <Select label="Timezone" description="All times in the app are shown in this timezone" data={TZS} searchable value={tz} onChange={setTz} w={320} />
+          <Select label="Timezone" description="All times in the app are shown in this timezone" data={timezoneOptions(tz)} searchable value={tz} onChange={setTz} w={320} />
           <Button onClick={() => saveTz.mutate()} loading={saveTz.isPending} disabled={!tz || tz === settings.data?.timezone}>Save</Button>
         </Group>
         <Text size="sm" mt="md">Trigger rate limit: <b>{settings.data?.rate_limit_per_min ?? "…"}</b> requests per minute <Text span c="dimmed">(set by the platform admin)</Text></Text>

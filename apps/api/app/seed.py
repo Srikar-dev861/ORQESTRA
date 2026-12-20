@@ -93,23 +93,23 @@ def hook(url, method="POST", body=None, on_failure="halt", attempts=1):
 
 def escalation(tt: str, v2: bool = False) -> dict:
     return {"schema_version": 1, "nodes": [
-        node("trigger", "trigger", 0, 200, {"sample_payload": {"ticket_id": "T-1001", "priority": "high", "tier": "pro",
+        node("trigger", "trigger", 0, 260, {"sample_payload": {"ticket_id": "T-1001", "priority": "high", "tier": "pro",
                                                                "customer": "Initech", "owner_id": "<user id>"}}),
-        node("check_priority", "condition", 300, 200, {"logic": "and", "rules": [
+        node("check_priority", "condition", 300, 260, {"logic": "and", "rules": [
             {"left": "{{trigger.payload.priority}}", "op": "==", "right": "high"},
             {"left": "{{trigger.payload.tier}}", "op": "!=", "right": "free"}]}, "High priority and paid tier?"),
-        node("open_incident", "webhook", 600, 100, hook(RECV + "/incidents/{{trigger.payload.ticket_id}}",
+        node("open_incident", "webhook", 600, 120, hook(RECV + "/incidents/{{trigger.payload.ticket_id}}",
                                                          body={"ticket": "{{trigger.payload.ticket_id}}", "customer": "{{trigger.payload.customer}}"},
                                                          on_failure="branch", attempts=3 if v2 else 2), "Open incident"),
-        node("auto_ack", "webhook", 600, 360, hook(RECV + "/tickets/{{trigger.payload.ticket_id}}/ack",
+        node("auto_ack", "webhook", 600, 400, hook(RECV + "/tickets/{{trigger.payload.ticket_id}}/ack",
                                                     body={"message": "Thanks, we are on it"}), "Auto-acknowledge"),
-        node("approve", "task", 900, 60, {"task_type_id": tt, "title": "Approve escalation for {{trigger.payload.ticket_id}}",
+        node("approve", "task", 900, 0, {"task_type_id": tt, "title": "Approve escalation for {{trigger.payload.ticket_id}}",
                                           "instructions": "Check the incident {{nodes.open_incident.output.body.ticket_ref}} and decide.",
                                           "assignee": {"mode": "dynamic", "template": "{{trigger.payload.owner_id}}"}}, "Manager approval"),
-        node("page_oncall", "webhook", 900, 220, hook(RECV + "/alerts", body={"reason": "incident API failed"}), "Page on-call"),
-        node("escalate", "webhook", 1200, 0, hook(RECV + "/escalations/approved",
+        node("page_oncall", "webhook", 900, 240, hook(RECV + "/alerts", body={"reason": "incident API failed"}), "Page on-call"),
+        node("escalate", "webhook", 1200, -60, hook(RECV + "/escalations/approved",
                                                   body={"ticket": "{{trigger.payload.ticket_id}}", "form": "{{nodes.approve.output.form}}"}), "Escalate"),
-        node("notify_declined", "webhook", 1200, 140, hook(RECV + "/escalations/declined",
+        node("notify_declined", "webhook", 1200, 180, hook(RECV + "/escalations/declined",
                                                            body={"ticket": "{{trigger.payload.ticket_id}}", "why": "{{nodes.approve.output.comment}}"}), "Notify declined"),
     ], "edges": [
         edge("trigger", "check_priority"), edge("check_priority", "open_incident", "true"), edge("check_priority", "auto_ack", "false"),
@@ -124,11 +124,11 @@ def onboarding(tt: str, ravi: str) -> dict:
         node("crm_ok", "condition", 600, 150, {"logic": "or", "rules": [
             {"left": "{{nodes.fetch_customer.output.status_code}}", "op": "==", "right": "200"},
             {"left": "{{trigger.payload.plan}}", "op": "starts_with", "right": "enterprise"}]}, "CRM reachable or enterprise?"),
-        node("welcome_call", "task", 900, 60, {"task_type_id": tt, "title": "Welcome call for {{trigger.payload.customer_id}}",
+        node("welcome_call", "task", 900, 0, {"task_type_id": tt, "title": "Welcome call for {{trigger.payload.customer_id}}",
                                                "assignee": {"mode": "static", "user_id": ravi}}, "Welcome call"),
-        node("flag_crm", "webhook", 900, 260, hook(RECV + "/alerts", body={"customer": "{{trigger.payload.customer_id}}"}), "Flag CRM issue"),
-        node("activate", "webhook", 1200, 0, hook(RECV + "/accounts/activate", body={"customer": "{{trigger.payload.customer_id}}"}), "Activate account"),
-        node("hold", "webhook", 1200, 140, hook(RECV + "/accounts/hold", body={"customer": "{{trigger.payload.customer_id}}"}), "Put on hold"),
+        node("flag_crm", "webhook", 900, 240, hook(RECV + "/alerts", body={"customer": "{{trigger.payload.customer_id}}"}), "Flag CRM issue"),
+        node("activate", "webhook", 1200, -60, hook(RECV + "/accounts/activate", body={"customer": "{{trigger.payload.customer_id}}"}), "Activate account"),
+        node("hold", "webhook", 1200, 180, hook(RECV + "/accounts/hold", body={"customer": "{{trigger.payload.customer_id}}"}), "Put on hold"),
     ], "edges": [
         edge("trigger", "fetch_customer"), edge("fetch_customer", "crm_ok"), edge("crm_ok", "welcome_call", "true"),
         edge("crm_ok", "flag_crm", "false"), edge("welcome_call", "activate", "completed"), edge("welcome_call", "hold", "rejected")]}
@@ -140,11 +140,11 @@ def payment_review(tt: str, meera: str) -> dict:
         node("is_large", "condition", 300, 150, {"logic": "or", "rules": [
             {"left": "{{trigger.payload.amount}}", "op": ">", "right": "5000"},
             {"left": "{{trigger.payload.country}}", "op": "contains", "right": "KP"}]}, "Large or high-risk?"),
-        node("review", "task", 600, 60, {"task_type_id": tt, "title": "Review payment {{trigger.payload.payment_id}}",
+        node("review", "task", 600, 0, {"task_type_id": tt, "title": "Review payment {{trigger.payload.payment_id}}",
                                          "assignee": {"mode": "static", "user_id": meera}}, "Finance review"),
-        node("auto_approve", "webhook", 600, 260, hook(RECV + "/payments/{{trigger.payload.payment_id}}/approve"), "Auto-approve"),
-        node("release", "webhook", 900, 0, hook(RECV + "/payments/{{trigger.payload.payment_id}}/release"), "Release funds"),
-        node("block", "webhook", 900, 140, hook(RECV + "/payments/{{trigger.payload.payment_id}}/block",
+        node("auto_approve", "webhook", 600, 240, hook(RECV + "/payments/{{trigger.payload.payment_id}}/approve"), "Auto-approve"),
+        node("release", "webhook", 900, -60, hook(RECV + "/payments/{{trigger.payload.payment_id}}/release"), "Release funds"),
+        node("block", "webhook", 900, 180, hook(RECV + "/payments/{{trigger.payload.payment_id}}/block",
                                                 body={"reason": "{{nodes.review.output.comment}}"}), "Block payment"),
     ], "edges": [edge("trigger", "is_large"), edge("is_large", "review", "true"), edge("is_large", "auto_approve", "false"),
                  edge("review", "release", "completed"), edge("review", "block", "rejected")]}
@@ -154,18 +154,18 @@ def deal_kickoff(tt: str, asha: str, ravi: str) -> dict:
     """Parallel branches: one trigger output feeds three steps that run at the same time. Legal and finance
     each pause on their own task and resume independently; the CRM update does not wait for either."""
     return {"schema_version": 1, "nodes": [
-        node("trigger", "trigger", 0, 220, {"sample_payload": {"deal_id": "D-1", "customer": "Initech", "value": 250000}}),
+        node("trigger", "trigger", 0, 300, {"sample_payload": {"deal_id": "D-1", "customer": "Initech", "value": 250000}}),
         node("update_crm", "webhook", 320, 0, hook(RECV + "/crm/deals/{{trigger.payload.deal_id}}",
                                                     body={"stage": "kickoff", "value": "{{trigger.payload.value}}"}), "Update CRM"),
-        node("legal_review", "task", 320, 200, {"task_type_id": tt, "title": "Legal review for {{trigger.payload.deal_id}}",
+        node("legal_review", "task", 320, 240, {"task_type_id": tt, "title": "Legal review for {{trigger.payload.deal_id}}",
                                                  "assignee": {"mode": "static", "user_id": asha}}, "Legal review"),
-        node("finance_review", "task", 320, 420, {"task_type_id": tt, "title": "Finance review for {{trigger.payload.deal_id}}",
+        node("finance_review", "task", 320, 500, {"task_type_id": tt, "title": "Finance review for {{trigger.payload.deal_id}}",
                                                    "assignee": {"mode": "static", "user_id": ravi}}, "Finance review"),
-        node("contract_out", "webhook", 640, 140, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/send"), "Send contract"),
-        node("legal_hold", "webhook", 640, 260, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/hold",
+        node("contract_out", "webhook", 640, 120, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/send"), "Send contract"),
+        node("legal_hold", "webhook", 640, 320, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/hold",
                                                       body={"why": "{{nodes.legal_review.output.comment}}"}), "Hold contract"),
-        node("invoice", "webhook", 640, 380, hook(RECV + "/billing/{{trigger.payload.deal_id}}/invoice"), "Raise invoice"),
-        node("credit_check", "webhook", 640, 500, hook(RECV + "/billing/{{trigger.payload.deal_id}}/credit-check"), "Credit check"),
+        node("invoice", "webhook", 640, 520, hook(RECV + "/billing/{{trigger.payload.deal_id}}/invoice"), "Raise invoice"),
+        node("credit_check", "webhook", 640, 720, hook(RECV + "/billing/{{trigger.payload.deal_id}}/credit-check"), "Credit check"),
     ], "edges": [
         edge("trigger", "update_crm"), edge("trigger", "legal_review"), edge("trigger", "finance_review"),
         edge("legal_review", "contract_out", "completed"), edge("legal_review", "legal_hold", "rejected"),
