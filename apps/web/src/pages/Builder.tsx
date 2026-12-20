@@ -102,7 +102,8 @@ function Builder() {
 
   const connect = useCallback((source: string, handle: string, target: string) => {
     setEdges((es) => {
-      const rest = es.filter((e) => !(e.source === source && (e.sourceHandle ?? "next") === handle)); // one edge per output
+      // An output may feed several steps: they run as parallel branches. Only an exact duplicate is skipped.
+      const rest = es.filter((e) => !(e.source === source && (e.sourceHandle ?? "next") === handle && e.target === target));
       return [...rest, styledEdge({ id: `e_${source}_${handle}_${target}`, source, target, source_handle: handle }, nodes.map((n) => n.data.node))];
     });
     setDirty(true);
@@ -228,6 +229,7 @@ function Builder() {
     return () => window.removeEventListener("keydown", h);
   });
 
+  if (wf.isError) return <Alert color="red" m="lg" title="Workflow not found">This workflow does not exist in your organisation.</Alert>;
   if (!wf.data) return <Text c="dimmed" p="lg">Loading…</Text>;
   const w = wf.data;
 
@@ -314,7 +316,7 @@ function Builder() {
               ))}
             </Paper>
           )}
-          <AiDock open={aiOpen} onOpenChange={setAiOpen} onApply={applyProposal}
+          <AiDock open={aiOpen} onOpenChange={setAiOpen} onApply={applyProposal} current={() => definition}
             canvasHasSteps={nodes.some((n) => n.data.node.type !== "trigger")} />
         </div>
 

@@ -14,7 +14,7 @@ export const AI_EXAMPLES = [
 ];
 
 /** Session lifecycle for the AI assistant. Same endpoints the assistant page has always used. */
-export function useAiSession(enabled = true) {
+export function useAiSession(enabled = true, currentDefinition?: () => Record<string, unknown> | undefined) {
   const [session, setSession] = useState<AiSession | null>(null);
   const start = useMutation({
     mutationFn: async () => unwrap(api.POST("/api/ai/sessions")),
@@ -24,7 +24,7 @@ export function useAiSession(enabled = true) {
   useEffect(() => { if (enabled && !session && !start.isPending) start.mutate(); }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   const say = useMutation({
     mutationFn: async (t: string) => unwrap(api.POST("/api/ai/sessions/{session_id}/messages",
-      { params: { path: { session_id: session!.id } }, body: { text: t } })),
+      { params: { path: { session_id: session!.id } }, body: { text: t, current_definition: currentDefinition?.() ?? null } })),
     onSuccess: setSession,
     onError: (e) => notifications.show({ color: "red", title: "AI assistant", message: errorMessage(e) }),
   });

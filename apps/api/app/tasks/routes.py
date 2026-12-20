@@ -11,6 +11,7 @@ from ..core.audit import audit
 from ..core.deps import Admin_, Tenant_
 from ..core.errors import AppError, conflict, forbidden, not_found
 from ..core.models import HumanTask, Notification, TaskFile, User, Workflow, WorkflowRun
+from ..core.mailer import send_email
 from ..runtime.deps import notify_task
 from ..runtime.queue import enqueue
 from .fields import form_model
@@ -232,10 +233,12 @@ async def reassign_task(task_id: uuid.UUID, body: ReassignIn, ctx: Admin_):
         raise AppError(422, "invalid_assignee", "choose an active user in this organisation")
     old = t.assignee_user_id
     t.assignee_user_id, t.updated_at = target.id, dt.datetime.now(dt.UTC)
-    await notify_task(ctx.s, ctx.tenant_id, t, target.id)
+    mail = await notify_task(ctx.s, ctx.tenant_id, t, target.id)
     audit(ctx.s, tenant_id=ctx.tenant_id, actor_type="user", actor_id=ctx.user.id, action="task.reassigned",
           entity_type="task", entity_id=t.id, changes={"from": str(old) if old else None, "to": str(target.id)})
     await ctx.s.commit()
+    if mail:
+        await send_email(**mail)
     return (await _summaries(ctx.s, [t]))[0]
 
 

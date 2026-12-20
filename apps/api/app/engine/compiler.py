@@ -12,7 +12,7 @@ from langgraph.types import interrupt
 from .conditions import evaluate
 from .definition import WorkflowDefinition
 from .templates import render
-from .validate import next_node
+from .validate import next_nodes
 
 MAX_STATE_BODY = 64 * 1024
 
@@ -21,8 +21,12 @@ def merge(a: dict | None, b: dict | None) -> dict:
     return {**(a or {}), **(b or {})}
 
 
+def keep(a: dict | None, b: dict | None) -> dict:
+    return a or b or {}
+
+
 class RunState(TypedDict):
-    trigger: dict
+    trigger: Annotated[dict, keep]  # set once; parallel branches hand it back unchanged
     nodes: Annotated[dict, merge]
 
 
@@ -173,16 +177,49 @@ OUTCOMES = {"trigger": ["next"], "condition": ["true", "false"], "webhook": ["ne
 
 
 def build_graph(wf: WorkflowDefinition) -> StateGraph:
-    """Uncompiled builder; cache per version and compile per run with that run's checkpointer."""
-    g = StateGraph(RunState)
-    entry = next(n.id for n in wf.nodes if n.type == "trigger")
-    for n in wf.nodes:
-        g.add_node(n.id, _FACTORY[n.type](n))
-    g.add_edge(START, entry)
-    for n in wf.nodes:
-        mapping = {o: (next_node(wf, n.id, o) or END) for o in OUTCOMES[n.type]}
+    """Uncompiled builder; cache per version and compile per run with that run's checkpointer.
 
-        def route(state: RunState, _id=n.id) -> str:
-            return state["nodes"][_id]["outcome"]
-        g.add_conditional_edges(n.id, route, mapping)
+    Parallel branches: when one outcome is wired to several steps, each target and everything after it
+    is compiled as its own subgraph, and the parent fans out to those subgraphs in one step. A branch
+    runs to its end inside its subgraph, so a branch paused on a human task never holds its siblings
+    back, and each paused task resumes on its own. The validator guarantees branches never reconverge."""
+    entry = next(n.id for n in wf.nodes if n.type == "trigger")
+    return _region(wf, entry)
+
+
+def _branch_name(node_id: str) -> str:
+    return f"branch-{node_id}"  # '-' cannot appear in a node id, so this never collides
+
+
+def _region(wf: WorkflowDefinition, start: str) -> StateGraph:
+    g = StateGraph(RunState)
+    by_id = {n.id: n for n in wf.nodes}
+    seen: set[str] = set()
+    stack = [start]
+    while stack:
+        nid = stack.pop()
+        if nid in seen:
+            continue
+        seen.add(nid)
+        n = by_id[nid]
+        g.add_node(nid, _FACTORY[n.type](n))
+        routes: dict[str, list[str]] = {}
+        for o in OUTCOMES[n.type]:
+            targets = next_nodes(wf, nid, o)
+            if len(targets) == 1:
+                routes[o] = targets
+                stack.append(targets[0])
+            else:  # zero targets end the branch; two or more fan out into branch subgraphs
+                routes[o] = [_branch_name(t) for t in targets]
+                for t in targets:
+                    if _branch_name(t) not in seen:
+                        seen.add(_branch_name(t))
+                        g.add_node(_branch_name(t), _region(wf, t).compile())
+                        g.add_edge(_branch_name(t), END)
+        destinations = sorted({t for ts in routes.values() for t in ts}) + [END]
+
+        def route(state: RunState, _id=nid, _routes=routes) -> list[str]:
+            return _routes[state["nodes"][_id]["outcome"]] or [END]
+        g.add_conditional_edges(nid, route, destinations)
+    g.add_edge(START, start)
     return g

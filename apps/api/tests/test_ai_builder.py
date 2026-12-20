@@ -167,3 +167,28 @@ async def test_turns_are_rate_limited_per_user(setup, monkeypatch):
 
 def test_schema_handles_match_engine():
     assert set(REPLY_SCHEMA["properties"]["edges"]["items"]["properties"]["handle"]["enum"]) == handles_ok()
+
+
+async def test_assistant_edits_the_canvas_it_is_given(setup):
+    """The builder dock sends the canvas; the model sees it and its edit (a parallel branch) validates."""
+    A, tt, asha = setup
+    canvas = {"schema_version": 1, "nodes": [
+        {"id": "trigger", "type": "trigger", "config": {"sample_payload": {"amount": 1}}},
+        {"id": "existing_call", "type": "webhook", "config": {"url": "https://example.com/existing"}}],
+        "edges": [{"id": "e1", "source": "trigger", "target": "existing_call", "source_handle": "next"}]}
+    reply = {"kind": "workflow", "message": "Added a parallel CRM update.", "nodes": [
+        {"id": "trigger", "type": "trigger", "config_json": json.dumps({"sample_payload": {"amount": 1}})},
+        {"id": "existing_call", "type": "webhook", "config_json": json.dumps({"url": "https://example.com/existing"})},
+        {"id": "crm", "type": "webhook", "config_json": json.dumps({"url": "https://example.com/crm"})}],
+        "edges": [{"source": "trigger", "target": "existing_call", "handle": "next"},
+                  {"source": "trigger", "target": "crm", "handle": "next"}]}
+    fake = FakeModel([reply])
+    use(fake)
+    async with await client() as c:
+        sid = (await c.post("/api/ai/sessions", headers=A)).json()["id"]
+        r = (await c.post(f"/api/ai/sessions/{sid}/messages", headers=A,
+                          json={"text": "also update the CRM at the same time", "current_definition": canvas})).json()
+    assert "existing_call" in fake.calls[0]["turns"][-1]["text"]  # the model was shown the canvas
+    assert r["messages"][-1]["kind"] == "workflow"
+    ids = {e["id"] for e in r["draft_definition"]["edges"]}
+    assert len(ids) == 2  # two edges from one output keep distinct ids

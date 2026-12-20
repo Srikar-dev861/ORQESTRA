@@ -9,3 +9,4 @@ dist/
 apps/web/.vite/
 apps/api/demo-secrets.json
 apps/web/tsconfig.tsbuildinfo
+dump.rdb
