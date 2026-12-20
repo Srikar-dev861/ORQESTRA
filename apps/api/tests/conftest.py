@@ -8,9 +8,10 @@ themselves when the API is not up.
 import os
 from pathlib import Path
 
-_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+_parents = Path(__file__).resolve().parents  # inside the Docker image the tree is shallower and settings come from env
+_ENV_FILE = _parents[3] / ".env" if len(_parents) > 3 else None
 
-if not _ENV_FILE.exists():
+if (_ENV_FILE is None or not _ENV_FILE.exists()) and "DATABASE_URL_APP" not in os.environ:
     for k, v in {
         "DATABASE_URL_MIGRATOR": "postgresql+psycopg://migrator:migrator_dev@localhost:5432/mint",
         "DATABASE_URL_APP": "postgresql+psycopg://app_rw:app_dev@localhost:5432/mint",

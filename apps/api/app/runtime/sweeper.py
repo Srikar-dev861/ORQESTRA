@@ -33,6 +33,30 @@ async def sweep() -> int:
     return len(rows)
 
 
+async def prune_checkpoints(days: int | None = None, batch: int = 500) -> int:
+    """Checkpoint retention: a finished run never resumes, so its LangGraph checkpoints are only history.
+    After CHECKPOINT_RETENTION_DAYS they are deleted. Step-by-step history stays in node_runs, which the
+    run detail page reads, so nothing visible is lost. Idempotent; each pass handles up to `batch` threads."""
+    from ..core.config import get_settings
+    days = get_settings().checkpoint_retention_days if days is None else days
+    async with await lg_connect() as conn:
+        threads = [r["thread_id"] for r in await (await conn.execute("SELECT DISTINCT thread_id FROM checkpoints")).fetchall()]
+    expired: list[str] = []
+    for i in range(0, len(threads), 1000):
+        if len(expired) >= batch:
+            break
+        async with platform_session() as s:
+            expired += (await s.execute(text("SELECT lg_thread_id FROM app.expired_threads(:t, :d)"),
+                                        {"t": threads[i:i + 1000], "d": days})).scalars().all()
+    expired = expired[:batch]
+    if expired:
+        async with await lg_connect() as conn:
+            for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+                await conn.execute(f"DELETE FROM {table} WHERE thread_id = ANY(%s)", (expired,))
+        log.info("retention: deleted checkpoints of %d finished runs older than %d days", len(expired), days)
+    return len(expired)
+
+
 async def purge_tenant(tenant_id: uuid.UUID) -> str:
     """Background purge (A2-4): lease, drain runs, delete checkpoints, delete rows, tombstone. Idempotent."""
     async with platform_session() as s:

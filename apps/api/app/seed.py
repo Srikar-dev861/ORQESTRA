@@ -83,7 +83,7 @@ def node(id_, type_, x, y, config=None, label=None):
 
 
 def edge(src, tgt, handle="next"):
-    return {"id": f"e_{src}_{handle}", "source": src, "target": tgt, "source_handle": handle}
+    return {"id": f"e_{src}_{handle}_{tgt}", "source": src, "target": tgt, "source_handle": handle}
 
 
 def hook(url, method="POST", body=None, on_failure="halt", attempts=1):
@@ -150,6 +150,28 @@ def payment_review(tt: str, meera: str) -> dict:
                  edge("review", "release", "completed"), edge("review", "block", "rejected")]}
 
 
+def deal_kickoff(tt: str, asha: str, ravi: str) -> dict:
+    """Parallel branches: one trigger output feeds three steps that run at the same time. Legal and finance
+    each pause on their own task and resume independently; the CRM update does not wait for either."""
+    return {"schema_version": 1, "nodes": [
+        node("trigger", "trigger", 0, 220, {"sample_payload": {"deal_id": "D-1", "customer": "Initech", "value": 250000}}),
+        node("update_crm", "webhook", 320, 0, hook(RECV + "/crm/deals/{{trigger.payload.deal_id}}",
+                                                    body={"stage": "kickoff", "value": "{{trigger.payload.value}}"}), "Update CRM"),
+        node("legal_review", "task", 320, 200, {"task_type_id": tt, "title": "Legal review for {{trigger.payload.deal_id}}",
+                                                 "assignee": {"mode": "static", "user_id": asha}}, "Legal review"),
+        node("finance_review", "task", 320, 420, {"task_type_id": tt, "title": "Finance review for {{trigger.payload.deal_id}}",
+                                                   "assignee": {"mode": "static", "user_id": ravi}}, "Finance review"),
+        node("contract_out", "webhook", 640, 140, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/send"), "Send contract"),
+        node("legal_hold", "webhook", 640, 260, hook(RECV + "/contracts/{{trigger.payload.deal_id}}/hold",
+                                                      body={"why": "{{nodes.legal_review.output.comment}}"}), "Hold contract"),
+        node("invoice", "webhook", 640, 380, hook(RECV + "/billing/{{trigger.payload.deal_id}}/invoice"), "Raise invoice"),
+        node("credit_check", "webhook", 640, 500, hook(RECV + "/billing/{{trigger.payload.deal_id}}/credit-check"), "Credit check"),
+    ], "edges": [
+        edge("trigger", "update_crm"), edge("trigger", "legal_review"), edge("trigger", "finance_review"),
+        edge("legal_review", "contract_out", "completed"), edge("legal_review", "legal_hold", "rejected"),
+        edge("finance_review", "invoice", "completed"), edge("finance_review", "credit_check", "rejected")]}
+
+
 def blocked_destination() -> dict:
     return {"schema_version": 1, "nodes": [
         node("trigger", "trigger", 0, 100, {"sample_payload": {"note": "SSRF demo"}}),
@@ -195,6 +217,10 @@ def main() -> None:
         {"key": "satisfaction", "label": "Satisfaction (1-5)", "type": "number", "required": False}])
     w_esc = ensure_workflow(A, "Ticket escalation", escalation(tt_esc), [escalation(tt_esc, v2=True)])
     w_onb = ensure_workflow(A, "Customer onboarding", onboarding(tt_call, acme_users["ravi@acme.test"]))
+    tt_deal = ensure_task_type(A, "Deal sign-off", [
+        {"key": "notes", "label": "Notes", "type": "text", "required": True}])
+    w_deal = ensure_workflow(A, "Deal kickoff (parallel)", deal_kickoff(tt_deal, acme_users["asha@acme.test"],
+                                                                         acme_users["ravi@acme.test"]))
 
     G = login("globex", "admin@globex.test")
     globex_users = {u["email"]: u["id"] for u in ok(c.get(f"{API}/users", headers=G))}
@@ -208,6 +234,7 @@ def main() -> None:
     secrets = {"acme": ok(c.post(f"{API}/settings/secrets/webhook_signing/rotate", headers=A))["value"],
                "globex": ok(c.post(f"{API}/settings/secrets/webhook_signing/rotate", headers=G))["value"]}
     demo = {"acme": {"secret": secrets["acme"], "ticket_escalation": w_esc["trigger_url"], "customer_onboarding": w_onb["trigger_url"],
+                     "deal_kickoff": w_deal["trigger_url"], "ravi_id": acme_users["ravi@acme.test"],
                      "asha_id": acme_users["asha@acme.test"]},
             "globex": {"secret": secrets["globex"], "large_payment_review": w_pay["trigger_url"], "blocked_destination": w_blk["trigger_url"]}}
     out = Path(__file__).resolve().parents[1] / "demo-secrets.json"
@@ -222,6 +249,7 @@ def main() -> None:
         sign_and_send(w_esc["trigger_url"], secrets["acme"], {"ticket_id": "T-1003", "priority": "low", "tier": "free", "customer": "Hooli"}, key="seed-T-1003")
         sign_and_send(w_esc["trigger_url"], secrets["acme"], {"ticket_id": "T-1004", "priority": "high", "tier": "pro", "customer": "Vandelay", "owner_id": asha}, key="seed-T-1004")
         sign_and_send(w_onb["trigger_url"], secrets["acme"], {"customer_id": "C-77", "plan": "enterprise", "email": "cto@initech.test"}, key="seed-C-77")
+        sign_and_send(w_deal["trigger_url"], secrets["acme"], {"deal_id": "D-1", "customer": "Initech", "value": 250000}, key="seed-D-1")
         tasks = {t["run_id"]: t for t in ok(c.get(f"{API}/tasks/mine", headers=AS))}
         if r["run_id"] in tasks:
             ok(c.post(f"{API}/tasks/{tasks[r['run_id']]['id']}/complete", headers=AS,

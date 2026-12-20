@@ -327,3 +327,90 @@ async def test_tenant_rate_limit_returns_429(c):
         assert 429 in codes, codes
     finally:
         await c.patch(f"{API}/platform/tenants/{gid}", headers=P, json={"rate_limit_per_min": 60})
+
+
+# ---------- parallel branches, run quota, checkpoint retention ----------
+
+async def node_status(tid, run_id, node_id) -> str | None:
+    async with tenant_session(tid) as s:
+        rows = (await s.execute(select(NodeRun.status).where(NodeRun.run_id == uuid.UUID(str(run_id)), NodeRun.node_id == node_id)
+                                .order_by(NodeRun.attempt.desc()))).scalars().all()
+    return rows[0] if rows else None
+
+
+async def wait_node(tid, run_id, node_id, want="succeeded", timeout=20.0) -> None:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if await node_status(tid, run_id, node_id) == want:
+            return
+        await asyncio.sleep(0.3)
+    raise AssertionError(f"{node_id} never reached {want}")
+
+
+async def test_parallel_branches_pause_and_resume_independently(c):
+    a = DEMO["acme"]
+    r = await trigger(c, a["deal_kickoff"], a["secret"], {"deal_id": f"D-{uuid.uuid4().hex[:6]}", "customer": "T", "value": 1})
+    assert r.status_code == 202, r.text
+    tid, run_id = await tenant_id("acme"), r.json()["run_id"]
+    await wait_status(tid, run_id, "paused")
+    async with tenant_session(tid) as s:
+        tasks = {t.node_id: t for t in (await s.execute(select(HumanTask).where(HumanTask.run_id == uuid.UUID(run_id)))).scalars()}
+    assert set(tasks) == {"legal_review", "finance_review"}  # both branches paused at once
+    assert await node_status(tid, run_id, "update_crm") == "succeeded"  # the branch with no task did not wait
+
+    asha, ravi = await login(c, "acme", "asha@acme.test"), await login(c, "acme", "ravi@acme.test")
+    ok = await c.post(f"{API}/tasks/{tasks['legal_review'].id}/complete", headers=asha, json={"form_data": {"notes": "fine"}})
+    assert ok.status_code == 200, ok.text
+    await wait_node(tid, run_id, "contract_out")  # legal's branch moved on while finance still waits
+    assert (await run_row(tid, run_id)).status == "paused"
+    assert await node_status(tid, run_id, "invoice") is None
+
+    rej = await c.post(f"{API}/tasks/{tasks['finance_review'].id}/reject", headers=ravi, json={"comment": "credit first"})
+    assert rej.status_code == 200, rej.text
+    assert await wait_status(tid, run_id, "succeeded") == "succeeded"
+    assert await node_status(tid, run_id, "credit_check") == "succeeded" and await node_status(tid, run_id, "invoice") is None
+    assert await node_attempts(tid, run_id, "legal_review") == 1 and await node_attempts(tid, run_id, "contract_out") == 1
+
+
+async def test_tenant_run_quota_defers_extra_runs(c):
+    P, tid = await platform(c), await tenant_id("acme")
+    _, run_id = await paused_escalation(c)
+    task = await open_task(tid, run_id)
+    await decide_in_db(tid, task.id)
+    async with tenant_session(tid) as s:
+        other = (await s.execute(select(WorkflowRun).where(WorkflowRun.status == "succeeded"))).scalars().first()
+        await s.execute(update(WorkflowRun).where(WorkflowRun.id == other.id).values(status="running"))
+    assert (await c.patch(f"{API}/platform/tenants/{tid}", headers=P, json={"max_concurrent_runs": 1})).status_code == 200
+    try:
+        with pytest.raises(Retry):  # the tenant's one slot is busy: the resume waits instead of running
+            await run_job.execute(tid, uuid.UUID(run_id), is_resume=True, job_try=1)
+        assert (await run_row(tid, run_id)).status == "paused"
+    finally:
+        async with tenant_session(tid) as s:
+            await s.execute(update(WorkflowRun).where(WorkflowRun.id == other.id).values(status="succeeded"))
+        await c.patch(f"{API}/platform/tenants/{tid}", headers=P, json={"max_concurrent_runs": 10})
+    assert await run_job.execute(tid, uuid.UUID(run_id), is_resume=True, job_try=2) in ("succeeded", "nothing to do")
+    assert await wait_status(tid, run_id, "succeeded") == "succeeded"
+
+
+async def test_checkpoint_retention_keeps_paused_runs_and_history(c):
+    from app.runtime.sweeper import prune_checkpoints
+    tid, paused_id = await paused_escalation(c)
+    paused, finished = await run_row(tid, paused_id), None
+    async with tenant_session(tid) as s:
+        finished = (await s.execute(select(WorkflowRun).where(WorkflowRun.status == "succeeded"))).scalars().first()
+
+    async def threads() -> set[str]:
+        conn = await run_job.lg_connect()
+        try:
+            return {r["thread_id"] for r in await (await conn.execute("SELECT DISTINCT thread_id FROM checkpoints")).fetchall()}
+        finally:
+            await conn.close()
+
+    assert paused.lg_thread_id in await threads()
+    assert await prune_checkpoints(days=0) >= 1
+    left = await threads()
+    assert paused.lg_thread_id in left and finished.lg_thread_id not in left
+    admin = await login(c, "acme", "admin@acme.test")
+    detail = await c.get(f"{API}/runs/{finished.id}", headers=admin)
+    assert detail.status_code == 200 and detail.json()["nodes"]  # step history survives retention

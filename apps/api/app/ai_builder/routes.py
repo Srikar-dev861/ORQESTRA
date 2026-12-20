@@ -16,6 +16,7 @@ from ..core.models import AiSession, Workflow
 from ..core.redis import fixed_window
 from ..core.security import new_token
 from .model import ModelClient, get_model
+from ..engine.validate import validate_loose
 from .service import run_turn, tenant_context
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -41,6 +42,8 @@ class SessionOut(BaseModel):
 
 class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    current_definition: dict[str, Any] | None = Field(
+        default=None, description="The builder canvas as it is now. The assistant edits it instead of starting over.")
 
 
 class AcceptIn(BaseModel):
@@ -92,6 +95,10 @@ async def say(session_id: uuid.UUID, body: SayIn, ctx: Admin_, model: Annotated[
         raise conflict("session_closed", "this conversation was already accepted or discarded")
     history = [*a.messages, {"role": "user", "text": body.text, "at": _now()}]
     draft = a.draft_definition
+    if body.current_definition is not None and not validate_loose(body.current_definition):
+        has_steps = any(n.get("type") != "trigger" for n in body.current_definition.get("nodes", []) if isinstance(n, dict))
+        if has_steps:
+            draft = body.current_definition  # the canvas wins: the person may have edited it since the last proposal
     ctx_text, vctx = await tenant_context(ctx.s)
     await ctx.s.rollback()  # do not hold a transaction open across the model call
 

@@ -74,11 +74,14 @@ Node types and the JSON in config_json:
 
 Outputs (edge handle): trigger: next. condition: true, false (BOTH required). webhook: next, and failure
 (required only when on_failure is "branch"). task: completed, rejected (BOTH required).
-Each handle connects at most once; no loops; every node reachable from the trigger.
+A handle may connect to several nodes: those run as parallel branches at the same time (e.g. notify CRM
+and ask two reviewers at once). Parallel branches must never lead back into the same node.
+No loops; every node reachable from the trigger.
 
 Templates: {{trigger.payload.<field>}}; webhook output {{nodes.<id>.output.status_code}} / {{nodes.<id>.output.body.<field>}};
 task output {{nodes.<id>.output.form.<field>}}, {{nodes.<id>.output.comment}}. A node may only reference nodes that run
-on every path before it. Node ids: lowercase snake_case.
+on every path before it (so never across parallel branches). Node ids: lowercase snake_case.
+When a current workflow draft is given, change only what the user asks and keep every other node, id and setting.
 
 Security rules you must follow:
 - Never put credentials, tokens or passwords in the workflow. For auth headers use {{secrets.<name>}} with a name
@@ -131,7 +134,7 @@ def to_definition(reply: Reply) -> tuple[dict, list[dict]]:
         if n.label:
             node["label"] = n.label[:80]
         nodes.append(node)
-    edges = [{"id": f"e_{e.source}_{e.handle}", "source": e.source, "target": e.target, "source_handle": e.handle}
+    edges = [{"id": f"e_{e.source}_{e.handle}_{e.target}", "source": e.source, "target": e.target, "source_handle": e.handle}
              for e in reply.edges]
     _layout(nodes, edges)
     return {"schema_version": 1, "nodes": nodes, "edges": edges}, issues

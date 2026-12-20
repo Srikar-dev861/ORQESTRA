@@ -70,6 +70,7 @@ export function TaskFormPage() {
     onError: (e) => notifications.show({ message: errorMessage(e), color: "red" }),
   });
 
+  if (q.isError) return <Alert color="red" title="Task not found">This task does not exist or is not visible to you.</Alert>;
   if (!t) return <Text c="dimmed">Loading…</Text>;
   const mineOpen = t.status === "open" && t.assignee_user_id === me.data?.user.id;
   const admin = me.data?.user.role === "org_admin";
