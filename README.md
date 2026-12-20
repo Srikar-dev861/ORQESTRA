@@ -1,6 +1,6 @@
 # ORQESTRA: multi-tenant workflow engine
 
-Organisations build workflows on a canvas with three kinds of steps: conditions, outbound webhooks and human tasks. External systems start a workflow with a signed HTTP trigger. Runs are durable. A run can pause for days waiting on a person, it survives worker crashes, and it records every step's input and output. Tenants are isolated in PostgreSQL with row-level security, so tenant separation doesn't depend on application code remembering a `WHERE` clause.
+Organisations build workflows on a canvas with three kinds of steps: conditions, outbound webhooks and human tasks. One output can feed several steps, which then run as parallel branches. External systems start a workflow with a signed HTTP trigger. Runs are durable. A run can pause for days waiting on a person, it survives worker crashes, and it records every step's input and output. Tenants are isolated in PostgreSQL with row-level security, so tenant separation doesn't depend on application code remembering a `WHERE` clause.
 
 **Stack:** FastAPI, Pydantic, SQLAlchemy 2 (async) on PostgreSQL 16 with RLS, LangGraph with a Postgres checkpointer, Redis and ARQ for jobs, and React with Mantine and React Flow. The frontend uses API types generated from OpenAPI. Gemini powers the AI assistant.
 
@@ -8,7 +8,7 @@ Organisations build workflows on a canvas with three kinds of steps: conditions,
 
 **https://web-production-58f5a7a8.up.railway.app**
 
-It runs the same five services as Docker Compose on [Railway](https://railway.com), loaded with the seeded demo data below. Sign in with org `acme` and `admin@acme.test`, `asha@acme.test` or `ravi@acme.test` (or org `globex`), using the seed password in [Seeded demo data](#seeded-demo-data). The super-admin login for the live site is not published; ask the owner. To send your own signed triggers there, copy a workflow's trigger URL from the builder and rotate the org's signing secret in **Settings** (it is shown once). The live site runs on Railway trial credit; if the link stops responding, run it locally as below.
+It runs the same five services as Docker Compose on [Railway](https://railway.com), loaded with the seeded demo data below. Sign in with org `acme` and `admin@acme.test`, `asha@acme.test` or `ravi@acme.test` (or org `globex`), using the seed password in [Seeded demo data](#seeded-demo-data). The super-admin login for the live site is not published; ask the owner. To send your own signed triggers there, copy a workflow's trigger URL from the builder and rotate the org's signing secret in **Settings** (it is shown once). The live site runs on Railway trial credit and may lag behind this source; the local stack below is the reference for the demo.
 
 ## Run it locally (Windows, Docker Desktop)
 
@@ -51,13 +51,13 @@ Port 8000 or 5173 already used by another program? Add `API_PORT=8001` (or `WEB_
 docker compose up --build -d
 ```
 
-The first build downloads images and packages and takes a few minutes. The API container runs the database migrations itself on start. Check that all five services are up:
+The first build downloads images and packages and takes a few minutes. The API container runs the database migrations itself on start. Check that all six services are up:
 
 ```powershell
 docker compose ps
 ```
 
-You should see `postgres` (healthy), `redis`, `api`, `worker` and `web`, all `Up`.
+You should see `postgres` (healthy), `redis`, `mailpit`, `api`, `worker` and `web`, all `Up`. Mailpit catches the task-assignment emails; read them at http://localhost:8025.
 
 **4. Load the demo data**
 
@@ -132,16 +132,17 @@ Do steps 1 to 5 of [Run it locally](#run-it-locally-windows-docker-desktop) firs
 
 1. Log out, open http://localhost:5173/login, and sign in to organisation `acme` as `admin@acme.test` / `Passw0rd!`.
 2. **Workflows → New workflow**, give it a name, and click **Create**. The canvas starts with the **API trigger** node, and the right panel shows its **Trigger URL**.
-3. Add nodes with the toolbar buttons. Each new node lands on top of the last one, so drag it to its own spot. Click a node to configure it in the right panel, and connect nodes by dragging from a coloured output dot to the next node's input dot:
+3. Click a step, then a toolbar button: the new step is placed after the selected one and connected to its first free output. Click a step to configure it in the right panel. You can also connect steps by dragging from a coloured output dot to another step's input dot:
    - **Condition**: set **Rule 1: value** to `{{trigger.payload.priority}}`, **Operator** `==`, **Compare with** `high`. Connect the trigger to it.
    - **Webhook** on the condition's **true** output: method `POST`, URL `http://api:8000/demo/receiver/hello`. This is the built-in demo receiver, the one private address allowed past the SSRF block.
    - A second **Webhook** on the **false** output, URL `http://api:8000/demo/receiver/low`.
    - **Task** after the first webhook: **Task type** Escalation approval, a **Title**, and **Assignee** Asha Rao (Specific user). Connect its **completed** and **rejected** outputs to two more webhooks, or the validator will ask you to.
+   - **Parallel branch (optional):** drag the condition's **true** dot to one more webhook. Both webhooks then run at the same time when the condition is true.
 4. Click **Validate**, fix anything it lists, then **Publish**. The status changes from DRAFT to ACTIVE with a live version.
 
 To show a finished workflow instead, open **Ticket escalation**. It uses every node type, and **Versions** shows v1 and v2.
 
-**Point to make:** the validator rejects unconnected branches and unknown ids, so a broken workflow can't be published.
+**Point to make:** the validator rejects unconnected branches, unknown ids, loops, and parallel branches that run back into the same step, so a broken workflow can't be published.
 
 ### 3. AI-assisted generation (2 min)
 
@@ -151,6 +152,7 @@ Needs `GEMINI_API_KEY` in `.env`. After adding it, run `docker compose up -d` so
 2. Click one of the example prompts, or type your own, and press Enter. The assistant may ask a question first; answer it.
 3. The proposal appears under **Proposal preview** once it passes the same validator as the builder. Click **Accept as draft**.
 4. Open **Workflows**: the new workflow is there as a **draft**, not published.
+5. In any workflow's builder, **Ask AI** opens the same assistant beside the canvas. It sees the steps already there, so "also notify the CRM at the same time" edits this workflow instead of starting over. **Apply to canvas** loads the result as unsaved changes.
 
 **Point to make:** the model only sees task type names, user names and credential names, never secret values, and it can't publish or run anything.
 
@@ -210,6 +212,19 @@ Expect `"status":"failed"` with `"code":"ssrf_blocked"` and `destination 169.254
 2. Open **T-3001**, fill in **Reason**, and click **Complete**. The toast says the workflow continues.
 3. Open **T-3002**, click **Reject**, and give a comment.
 4. Try opening a task that's already decided: the buttons are gone. Deciding twice returns `409`.
+5. Open http://localhost:8025 (Mailpit): each assignment also sent Asha an email with a link to the task.
+
+### 7b. Parallel branches (1 min)
+
+Send a deal to **Deal kickoff (parallel)**. Its trigger output feeds three steps at once: a CRM update, a legal review (Asha) and a finance review (Ravi).
+
+```powershell
+.\scripts\trigger.ps1 -Url (Url $d.acme.deal_kickoff) -Secret $d.acme.secret -Key D-3001 -Sync -Body '{"deal_id":"D-3001","customer":"Initech","value":250000}'
+```
+
+Expect `"status":"paused"`, with the CRM update already done and two open tasks. As Asha, complete **Legal review for D-3001**: the legal branch sends the contract straight away while finance is still waiting. As Ravi, reject **Finance review for D-3001**: that branch runs the credit check and the run succeeds. Run history shows all three branches on the graph.
+
+**Point to make:** each branch runs in its own LangGraph subgraph, so a branch waiting on a person never holds the others back, and each task resumes only its own branch.
 
 ### 8. Run history with per-step detail (2 min)
 
@@ -222,7 +237,7 @@ Expect `"status":"failed"` with `"code":"ssrf_blocked"` and `destination 169.254
 ### 9. Tenant isolation (1 min)
 
 1. Log out and sign in to `globex` as `admin@globex.test` / `Passw0rd!`.
-2. **Workflows** and **Run history** show only Globex's payment review and SSRF demo. None of Acme's workflows, runs or tasks appear.
+2. **Workflows** and **Run history** show only Globex's payment review and SSRF demo. None of Acme's workflows, runs or tasks appear. Pasting an Acme run's URL shows "Run not found".
 3. Step 4 already showed that one tenant's secret can't trigger another tenant's workflow.
 
 **Point to make:** isolation is enforced by PostgreSQL row-level security on every table, not by `WHERE` clauses in the code. See [Security notes](#security-notes).
@@ -264,6 +279,7 @@ The API and worker take the same variables as `.env.example`, with database URLs
 |---|---|
 | `Bind for 0.0.0.0:8000 failed: port is already allocated` | Another program uses the port. Add `API_PORT=8001` to `.env` (or `WEB_PORT`, `POSTGRES_PORT`, `REDIS_PORT`), run `docker compose up -d`, and set `$port = 8001` before sending triggers. The URLs in `demo-secrets.json` keep saying 8000 because that is the API's port inside its container; the `Url` helper swaps it. |
 | `failed to copy: httpReadSeeker ... EOF` while pulling images | A flaky connection to Docker Hub. Run `docker compose up --build -d` again; finished layers are kept, so each retry gets further. Pulling one image at a time (`docker pull postgres:16`) also helps. |
+| Port 8025 already used | Add `MAIL_UI_PORT=8026` to `.env` and open Mailpit on that port instead. |
 | `docker compose exec ...` says the service isn't running | Check `docker compose ps` and `docker compose logs api`. Start Docker Desktop first if `docker` itself fails. |
 | `HTTP 401 invalid_signature` on your own triggers | The seed rotated the secrets. Copy `demo-secrets.json` out again and rerun the `$d = ...` line. |
 | The AI assistant says no key is configured | Set `GEMINI_API_KEY` in `.env`, then `docker compose up -d`. |
@@ -274,19 +290,20 @@ The API and worker take the same variables as `.env.example`, with database URLs
 |---|---|---|
 | Acme | Ticket escalation (v1 and v2) | All three step types, the true/false and completed/rejected branches, a webhook failure branch, a dynamic assignee, and rollback |
 | Acme | Customer onboarding | A GET webhook, a condition on its status code, and a task assigned to a fixed user |
+| Acme | Deal kickoff (parallel) | One output feeding three parallel branches: a CRM webhook and two tasks for different people that resume independently |
 | Globex | Large payment review | A second tenant with its own task type and users |
 | Globex | Blocked destination (SSRF demo) | A webhook to `169.254.169.254` that is blocked, so the run fails with `ssrf_blocked` |
 
-The Acme task type "Escalation approval" uses all 7 field types. `--with-runs` creates succeeded, paused, rejected and failed runs through real signed triggers. A third tenant can be created live from the super admin screen during the demo.
+The Acme task type "Escalation approval" uses all 7 field types. `--with-runs` creates succeeded, paused, rejected and failed runs, and a deal paused on two parallel tasks, through real signed triggers. A third tenant can be created live from the super admin screen during the demo.
 
 ## Tests
 
-The 49 unit tests need no database, Redis or `.env`, so they run on a fresh clone. The 24 integration and AI tests skip themselves until the API, worker and seed are up, then run against real PostgreSQL and Redis.
+The 57 unit tests need no database, Redis or `.env`, so they run on a fresh clone. The 28 integration and AI tests skip themselves until the API, worker and seed are up, then run against real PostgreSQL and Redis.
 
 ```powershell
 # Unit tests only (fresh clone, nothing running)
 cd apps/api
-uv run pytest -q tests/test_conditions.py tests/test_traversal.py tests/test_idempotency.py
+uv run pytest -q tests/test_conditions.py tests/test_traversal.py tests/test_idempotency.py tests/test_parallel.py tests/test_mailer.py
 
 # Everything, inside the running stack (after step 4 of the local setup)
 docker compose exec api pytest -q
@@ -295,16 +312,16 @@ docker compose exec api pytest -q
 Unit tests on a fresh clone:
 
 ```
-.................................................                        [100%]
-49 passed in 0.71s
+.........................................................                [100%]
+57 passed in 1.13s
 ```
 
-Full suite with the stack running and seeded:
+Full suite inside the Docker Compose stack, after the seed:
 
 ```
-........................................................................ [ 98%]
-.                                                                        [100%]
-73 passed in 9.78s
+........................................................................ [ 84%]
+.............                                                            [100%]
+85 passed in 14.55s
 ```
 
 | File | Covers |
@@ -312,8 +329,10 @@ Full suite with the stack running and seeded:
 | `test_conditions.py` (30, unit) | **Condition expression evaluation:** every operator, type coercion, and/or logic, missing values |
 | `test_traversal.py` (7, unit) | **Node traversal:** branching, pause and resume, retries with backoff, halt, the fence check before every step, validator rejections |
 | `test_idempotency.py` (12, unit) | **Idempotency key deduplication:** same body replays the earlier run (200 or 202), a different body under the same key is 409, key length rules, the partial unique index that makes one run per key, one `Idempotency-Key` header across every webhook retry, one task across resumes |
-| `test_integration.py` (17) | RLS with no tenant set, cross-tenant reads, writes and API calls, no DELETE for the app role, signature check, concurrent same-key triggers create one run, a different body under the same key returns 409, sync trigger, SSRF block, complete vs reject race (one 200, one 409), assignee-only decisions, form validation, spoofed file type (415) and the 5 MB limit (413), a stale worker refused by fencing, the advisory lock blocking a second executor, the paused-before-decided race, duplicate resume jobs running a branch once, suspension mid-run resuming from its checkpoint only after reactivation, tenant rate limit 429 |
-| `test_ai_builder.py` (7) | Questions then a workflow then accept as a draft (never published), repair then refuse after 2 attempts, invented ids and raw credentials rejected, sessions private to one user and one tenant, per-user rate limit, a clear error without a key, schema in sync with the engine |
+| `test_parallel.py` (5, unit) | One output runs every branch; two paused tasks in parallel branches resume independently; branches may not reconverge; exclusive branches may; no references across parallel branches |
+| `test_mailer.py` (3, unit) | Task email sent over SMTP with the right sender; an SMTP failure never fails the run; without `SMTP_HOST` it is only logged |
+| `test_integration.py` (20) | RLS with no tenant set, cross-tenant reads, writes and API calls, no DELETE for the app role, signature check, concurrent same-key triggers create one run, a different body under the same key returns 409, sync trigger, SSRF block, complete vs reject race (one 200, one 409), assignee-only decisions, form validation, spoofed file type (415) and the 5 MB limit (413), a stale worker refused by fencing, the advisory lock blocking a second executor, the paused-before-decided race, duplicate resume jobs running a branch once, suspension mid-run resuming from its checkpoint only after reactivation, tenant rate limit 429, parallel branches end to end through the real worker, the per-tenant run quota, checkpoint retention keeping paused runs and step history |
+| `test_ai_builder.py` (8) | Questions then a workflow then accept as a draft (never published), repair then refuse after 2 attempts, invented ids and raw credentials rejected, sessions private to one user and one tenant, per-user rate limit, a clear error without a key, schema in sync with the engine, editing the canvas it is given |
 
 The AI tests use a scripted fake model, so they need no key and no network.
 
@@ -322,6 +341,9 @@ The AI tests use a scripted fake model, so they need no key and no network.
 - **Tenant isolation.** The API and worker connect as `app_rw`/`platform_rw`, which are `NOBYPASSRLS` and don't own any tables. Every table has `FORCE ROW LEVEL SECURITY`. The tenant id is set per transaction from the signed login token, never from request data. The app checks its roles at startup and refuses to run as a superuser or table owner. Only a narrow `SECURITY DEFINER` purge function can delete.
 - **Secrets.** Credentials are encrypted with Fernet keys kept outside the database (`SECRETS_KEYS`; newest key first, older keys still decrypt). Rotation: put the new key first, restart, then run `python -m app.cli reencrypt-secrets` and remove the old key. Workflows hold only `{{secrets.name}}` references, which are resolved in the worker at send time. Secret values are never returned by the API, written to step history or logs, or shown to the AI. Inbound signing secrets and outbound credentials are kept separate.
 - **SSRF.** Webhook hosts are resolved and refused if any address isn't public (private, loopback, link-local, CGNAT, metadata, IPv6 ULA and mapped addresses). The connection then goes to the vetted IP, so DNS rebinding can't swap the address. Redirects aren't followed. The only exception is the exact `DEMO_RECEIVER_URL`.
+- **Fair use between tenants.** Each tenant has a trigger rate limit (429 over it) and a cap on runs executing at once (`max_concurrent_runs`, default 10, set by the super admin). A run over the cap stays queued and is retried, so one busy tenant can't take every worker.
+- **Retention.** An hourly job deletes the LangGraph checkpoints of runs that finished more than `CHECKPOINT_RETENTION_DAYS` (default 7) ago. Paused runs keep theirs, and every run keeps its step history in `node_runs`.
+- **Email.** Task assignments send an email over SMTP after the database commit, so a rolled-back step never emails anyone. A send failure is logged and never fails the run. Compose ships Mailpit; set `SMTP_*` for a real server.
 - **AI.** The key stays on the server. The model sees only task type names and fields, user names and credential names. Its output goes through the same strict validator as the builder, with at most 2 repair attempts. Accepting saves an unpublished draft. The AI never publishes or runs anything.
 
 ## Deliverables
