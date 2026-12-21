@@ -116,6 +116,16 @@ Then send one:
 
 `scripts/trigger.py` does the same from Python.
 
+### With Postman
+
+`postman/ORQESTRA.postman_collection.json` holds every demo call, signed by a pre-request script: sync and async triggers, an idempotent replay, a 409 conflict, a wrong secret, a missing signature, the false branch, the parallel deal, a signed status poll, the outbound receiver log and the SSRF block. Build its environment from the current secrets, then import both files and pick **ORQESTRA local**:
+
+```powershell
+.\scripts\postman-env.ps1          # -Port 8001 if you changed API_PORT; -N 5002 for fresh ticket ids
+```
+
+The environment file holds the signing secrets, so it is git-ignored. Run the script again after every seed. Outbound calls land in `http://localhost:8000/demo/received` (the last 50 requests the built-in receiver got).
+
 ## Demo walkthrough (about 15 minutes)
 
 Do steps 1 to 5 of [Run it locally](#run-it-locally-windows-docker-desktop) first. Keep two windows side by side: the browser on http://localhost:5173, and PowerShell in the repo folder with the three setup lines from [Sending a trigger](#sending-a-trigger) already run. Ticket numbers below must be new for each run-through, because the `-Key` makes a repeat return the earlier run.
@@ -350,4 +360,7 @@ The AI tests use a scripted fake model, so they need no key and no network.
 
 - Architecture document: `docs/architecture.pdf`
 - Step-by-step demo guide with screenshots: `docs/demo-guide.pdf`
+- Command-by-command interview runbook (Postman, PowerShell, outbound checks): `docs/demo-runbook.pdf`
+- Plain-language explainer of the whole system: `docs/explained-simply.pdf`
+- Postman collection: `postman/ORQESTRA.postman_collection.json`
 - Source archive: `git archive --format=zip -o orqestra.zip HEAD`

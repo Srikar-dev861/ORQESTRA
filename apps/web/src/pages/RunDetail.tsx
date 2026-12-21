@@ -22,7 +22,7 @@ export function RunDetailPage() {
   const q = useQuery({
     queryKey: ["run", id],
     queryFn: () => fetchRun(id!),
-    refetchInterval: (query) => (query.state.data && !LIVE.has(query.state.data.status) && query.state.data.status !== "paused" ? false : 2000),
+    refetchInterval: (query) => (query.state.status === "error" ? false : query.state.data && !LIVE.has(query.state.data.status) && query.state.data.status !== "paused" ? false : 2000),
   });
   const r = q.data;
   const [step, setStep] = useState<number | null>(null);
