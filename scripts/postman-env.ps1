@@ -1,6 +1,15 @@
 # Writes postman/ORQESTRA.postman_environment.json from apps/api/demo-secrets.json (run after every seed).
-# Usage: .\scripts\postman-env.ps1 [-Port 8000] [-N 5001]
-param([int]$Port = 8000, [int]$N = 5001)
+# Usage: .\scripts\postman-env.ps1 [-Port 8000] [-N 5001]   (port defaults to API_PORT in .env, else 8000)
+param([int]$Port = 0, [int]$N = 5001)
+# Ports come from .env (API_PORT, WEB_PORT, MAIL_UI_PORT) unless given on the command line.
+function EnvPort([string]$name, [int]$default) {
+  if (Test-Path .env) {
+    $m = Select-String -Path .env -Pattern "^\s*$name\s*=\s*(\d+)" | Select-Object -First 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+  }
+  return $default
+}
+if (-not $Port) { $Port = EnvPort 'API_PORT' 8000 }
 $d = Get-Content apps/api/demo-secrets.json | ConvertFrom-Json
 function U($u) { $u -replace 'localhost:8000', "localhost:$Port" }
 $vals = [ordered]@{

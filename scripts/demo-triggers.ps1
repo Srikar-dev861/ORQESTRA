@@ -6,10 +6,20 @@
 #   .\scripts\demo-triggers.ps1                 # all steps, press Enter between them
 #   .\scripts\demo-triggers.ps1 -Step 5         # only step 5
 #   .\scripts\demo-triggers.ps1 -NoPause        # run straight through
-#   .\scripts\demo-triggers.ps1 -ApiPort 8001   # if you changed API_PORT
+#   .\scripts\demo-triggers.ps1 -ApiPort 8001   # API port; by default read from API_PORT in .env, else 8000
 #   .\scripts\demo-triggers.ps1 -N 7001         # pick the ticket numbers (default: random, so every demo is fresh)
-param([int]$ApiPort = 8000, [int]$N = 0, [int]$Step = 0, [switch]$NoPause)
+param([int]$ApiPort = 0, [int]$N = 0, [int]$Step = 0, [switch]$NoPause)
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"   # no download progress bar; also much faster on Windows PowerShell
+# Ports come from .env (API_PORT, WEB_PORT, MAIL_UI_PORT) unless given on the command line.
+function EnvPort([string]$name, [int]$default) {
+  if (Test-Path .env) {
+    $m = Select-String -Path .env -Pattern "^\s*$name\s*=\s*(\d+)" | Select-Object -First 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+  }
+  return $default
+}
+if (-not $ApiPort) { $ApiPort = EnvPort 'API_PORT' 8000 }
 $file = "apps/api/demo-secrets.json"
 if (-not (Test-Path $file)) {
   Write-Host "No $file. Seed first:" -ForegroundColor Red
@@ -62,7 +72,7 @@ function Call([string]$method, [string]$url, [string]$body, [string]$secret, [st
   }
   $color = if ($code -lt 300) { "Green" } elseif ($code -lt 500) { "Yellow" } else { "Red" }
   Write-Host "HTTP $code" -ForegroundColor $color
-  Write-Host (Show $text)
+  Write-Host (Show (U $text))   # the API reports its in-container port 8000; show the published one
   try { $j = $text | ConvertFrom-Json; if ($j.status_url) { $script:statusUrl = U $j.status_url }; return $j } catch { return $null }
 }
 
