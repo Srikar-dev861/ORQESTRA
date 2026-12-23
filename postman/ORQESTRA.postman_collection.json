@@ -141,7 +141,7 @@
               }
             ],
             "url": "{{acme_ticket_escalation}}",
-            "description": "No X-Mode header: 202 and a run id immediately. Send it twice: the second answer has the same run_id.",
+            "description": "No X-Mode header: 202 and a run id immediately. The next request sends it again to show idempotency.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"ticket_id\": \"T-{{n}}-async\",\n  \"priority\": \"high\",\n  \"tier\": \"pro\",\n  \"customer\": \"Initech\",\n  \"owner_id\": \"{{asha_id}}\"\n}",
@@ -170,6 +170,65 @@
                   "// Remember the last run so \"Run status\" can poll it.",
                   "try {",
                   "  const j = pm.response.json();",
+                  "  if (j.run_id && pm.info.requestName.startsWith('Async trigger:')) { pm.environment.set('async_run_id', j.run_id); }",
+                  "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
+                  "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Async trigger again, same key: same run id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Secret",
+                "value": "acme_secret"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "T-{{n}}-async"
+              }
+            ],
+            "url": "{{acme_ticket_escalation}}",
+            "description": "Exactly the same request and Idempotency-Key as the previous one. The API returns the SAME run_id (Idempotent-Replay: true) and creates no duplicate run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_id\": \"T-{{n}}-async\",\n  \"priority\": \"high\",\n  \"tier\": \"pro\",\n  \"customer\": \"Initech\",\n  \"owner_id\": \"{{asha_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200/202', () => pm.expect(pm.response.code).to.be.oneOf([200,202]));",
+                  "pm.test('same run_id as the first async call', () => pm.expect(pm.response.json().run_id).to.eql(pm.environment.get('async_run_id')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Remember the last run so \"Run status\" can poll it.",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  if (j.run_id && pm.info.requestName.startsWith('Async trigger:')) { pm.environment.set('async_run_id', j.run_id); }",
                   "  if (j.run_id) { pm.environment.set('last_run_id', j.run_id); }",
                   "  if (j.status_url) { pm.environment.set('last_status_url', j.status_url.replace('localhost:8000', pm.environment.get('host') || 'localhost:8000')); }",
                   "} catch (e) {}"

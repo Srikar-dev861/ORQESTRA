@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- Signed API client for live demos: signs trigger calls in the browser (WebCrypto HMAC-SHA256), the same way
+     Postman's pre-request script does. Open it with scripts/demo-client.ps1, which passes the seeded trigger URLs and
+     signing secrets in the URL fragment (never sent to any server). Calls go through the Vite proxy (/api, /demo). -->
+<html><head><meta charset="utf-8"><title>Signed API client</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;background:#f6f7f8;color:#1d2a2c;height:100vh;display:flex;flex-direction:column}
+header{background:#1d2a2c;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px;font-size:15px}
+header b{color:#7fd1d8} header span{opacity:.75;font-size:13px}
+main{flex:1;display:flex;min-height:0}
+aside{width:300px;background:#fff;border-right:1px solid #dde3e4;overflow:auto;padding:8px 0}
+aside h4{margin:10px 14px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a8a8c}
+.it{padding:7px 14px;font-size:13px;cursor:pointer;display:flex;gap:8px;align-items:center;border-left:3px solid transparent}
+.it.on{background:#e9f4f5;border-left-color:#0f5c63;font-weight:600}
+.m{font-family:Consolas,monospace;font-size:11px;font-weight:700;width:38px}
+.GET{color:#2f855a}.POST{color:#b7791f}
+section{flex:1;display:flex;flex-direction:column;padding:14px 18px;gap:10px;min-width:0}
+.bar{display:flex;gap:8px}
+.bar .meth{background:#fff;border:1px solid #c9d3d5;border-radius:6px;padding:9px 12px;font-family:Consolas,monospace;font-weight:700}
+.bar .url{flex:1;background:#fff;border:1px solid #c9d3d5;border-radius:6px;padding:9px 12px;font-family:Consolas,monospace;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{background:#0f5c63;color:#fff;border:0;border-radius:6px;padding:0 26px;font-size:15px;font-weight:600;cursor:pointer}
+.note{font-size:13px;color:#4a5a5c}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0}
+.panel{background:#fff;border:1px solid #dde3e4;border-radius:8px;display:flex;flex-direction:column;min-height:0}
+.panel h5{margin:0;padding:8px 12px;border-bottom:1px solid #eef1f1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5a6b6d;display:flex;justify-content:space-between}
+table{border-collapse:collapse;width:100%;font-size:12.5px} td{padding:5px 12px;border-bottom:1px solid #f0f3f3;font-family:Consolas,monospace;word-break:break-all;vertical-align:top} td:first-child{color:#0f5c63;width:150px;font-weight:600}
+pre{margin:0;padding:10px 12px;font-family:Consolas,monospace;font-size:13px;white-space:pre-wrap;word-break:break-word;overflow:auto;flex:1}
+.st{font-family:Consolas,monospace;font-weight:700;padding:2px 10px;border-radius:12px;font-size:13px}
+.ok{background:#e3f4e8;color:#22693f}.warn{background:#fff1d6;color:#8a5a00}.bad{background:#fde2e2;color:#a12a2a}
+.sig{background:#fff8e6}
+</style></head><body>
+<header><b>Signed API client</b><span>does what Postman's pre-request script does: HMAC-SHA256 signature on every trigger call</span></header>
+<main><aside id="side"></aside>
+<section>
+ <div class="bar"><div class="meth" id="meth">POST</div><div class="url" id="url"></div><button id="send" onclick="send()">Send</button></div>
+ <div class="note" id="note"></div>
+ <div class="cols">
+  <div class="panel"><h5>Request headers</h5><table id="hdr"></table><h5>Body</h5><pre id="body"></pre></div>
+  <div class="panel"><h5><span>Response</span><span id="stat"></span></h5><table id="rh"></table><pre id="resp" style="color:#8a9a9c">Press Send</pre></div>
+ </div>
+</section></main>
+<script>
+const C = window.CFG || JSON.parse(decodeURIComponent(location.hash.slice(1) || '%7B%7D'));
+const n = C.n || 7001, A = C.acme || {}, G = C.globex || {};
+// Same-origin paths through the Vite proxy, so the page works whatever port the API is published on.
+const rel = u => u ? String(u).replace(/^https?:\/\/[^/]+/, '') : u;
+const tick = (id, pr, tier, cust) => JSON.stringify({ticket_id: id, priority: pr, tier: tier, customer: cust, owner_id: A.asha_id});
+const R = [
+ {g:'Inbound: signed triggers', name:'Sync trigger: high priority', m:'POST', url:A.ticket_escalation, key:'T-'+n, sync:true, sec:A.secret, body:tick('T-'+n,'high','pro','Initech'), note:'Waits for the result. High priority goes to the approval task, so the run pauses for a person.'},
+ {name:'Async trigger', m:'POST', url:A.ticket_escalation, key:'T-'+(n+1), sec:A.secret, body:tick('T-'+(n+1),'high','pro','Initech'), note:'Returns 202 with a run id at once. The worker runs it in the background.'},
+ {name:'Async trigger, sent again', m:'POST', url:A.ticket_escalation, key:'T-'+(n+1), sec:A.secret, body:tick('T-'+(n+1),'high','pro','Initech'), note:'Same Idempotency-Key and same body: the SAME run id comes back. No duplicate.'},
+ {name:'Same key, different body', m:'POST', url:A.ticket_escalation, key:'T-'+(n+1), sec:A.secret, body:JSON.stringify({ticket_id:'T-9999'}), note:'Reusing a key for a different request is refused with 409.'},
+ {name:'Wrong secret (Globex)', m:'POST', url:A.ticket_escalation, key:'T-'+(n+2), sync:true, sec:G.secret, body:tick('T-'+(n+2),'high','pro','Initech'), note:"Signed with another organisation's secret: 401."},
+ {name:'No signature', m:'POST', url:A.ticket_escalation, key:'T-'+(n+3), sync:true, sec:null, body:tick('T-'+(n+3),'high','pro','Initech'), note:'No X-Signature header at all: 401.'},
+ {name:'Low priority: false branch', m:'POST', url:A.ticket_escalation, key:'T-'+(n+4), sync:true, sec:A.secret, body:JSON.stringify({ticket_id:'T-'+(n+4),priority:'low',tier:'free',customer:'Hooli'}), note:'Condition is false, so the run auto-acknowledges and finishes. Look at auto_ack: the outbound call\'s real response.'},
+ {name:'Parallel: deal kickoff', m:'POST', url:A.deal_kickoff, key:'D-'+n, sync:true, sec:A.secret, body:JSON.stringify({deal_id:'D-'+n,customer:'Initech',value:250000}), note:'Updates the CRM, then opens Legal and Finance reviews at the same time.'},
+ {name:'Run status (signed GET)', m:'GET', url:null, sec:A.secret, body:'', note:'How an async caller polls: the status_url from the last trigger, signed the same way.'},
+ {g:'Outbound: what workflows called', name:'Demo receiver log', m:'GET', url:'/demo/received', body:'', note:'Every outbound webhook call the built-in receiver got, newest first.'},
+ {name:'SSRF: metadata address', m:'POST', url:G.blocked_destination, key:'SSRF-'+n, sync:true, sec:G.secret, body:JSON.stringify({note:'try metadata'}), note:'This workflow tries to call 169.254.169.254. The worker refuses: ssrf_blocked.'},
+];
+let cur = 0, lastStatus = null, prepared = null;
+const side = document.getElementById('side');
+R.forEach((r,i)=>{ if(r.g){const h=document.createElement('h4');h.textContent=r.g;side.appendChild(h);}
+ const d=document.createElement('div');d.className='it';d.id='it'+i;d.innerHTML=`<span class="m ${r.m}">${r.m}</span>${r.name}`;d.onclick=()=>pick(i);side.appendChild(d);});
+const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hmac(secret, msg){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(msg)));}
+const short = u => (u||'').replace(/(hooks\/)([A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/, '$1$2…');
+async function prepare(r){
+ const url = rel(r.url) || lastStatus || '(send a trigger first)';
+ const h = {}; if(r.m==='POST') h['Content-Type']='application/json';
+ if(r.key) h['Idempotency-Key']=r.key; if(r.sync) h['X-Mode']='sync';
+ if(r.sec){ const t=Math.floor(Date.now()/1000); const path=r.m==='GET'? '' : r.body; h['X-Signature']='t='+t+',v1='+await hmac(r.sec, t+'.'+path); }
+ return {url,h};
+}
+async function pick(i){ cur=i; document.querySelectorAll('.it').forEach(e=>e.classList.remove('on')); document.getElementById('it'+i).classList.add('on');
+ const r=R[i]; prepared=await prepare(r);
+ document.getElementById('meth').textContent=r.m; document.getElementById('url').textContent=short(prepared.url);
+ document.getElementById('note').textContent=r.note;
+ document.getElementById('hdr').innerHTML=Object.entries(prepared.h).map(([k,v])=>`<tr class="${k==='X-Signature'?'sig':''}"><td>${k}</td><td>${v}</td></tr>`).join('');
+ document.getElementById('body').textContent=r.body?JSON.stringify(JSON.parse(r.body),null,2):'(none)';
+ document.getElementById('resp').textContent='Press Send'; document.getElementById('resp').style.color='#8a9a9c';
+ document.getElementById('stat').innerHTML=''; document.getElementById('rh').innerHTML='';
+}
+async function send(){ const r=R[cur]; prepared=await prepare(r); // fresh timestamp
+ document.getElementById('hdr').innerHTML=Object.entries(prepared.h).map(([k,v])=>`<tr class="${k==='X-Signature'?'sig':''}"><td>${k}</td><td>${v}</td></tr>`).join('');
+ const t0=performance.now(); document.getElementById('resp').textContent='…';
+ const res=await fetch(prepared.url,{method:r.m,headers:prepared.h,body:r.m==='GET'?undefined:r.body});
+ const txt=await res.text(); const ms=Math.round(performance.now()-t0);
+ let j; try{j=JSON.parse(txt);}catch(e){j=txt;}
+ if(Array.isArray(j)) j=j.slice(0,3);
+ if(j && j.status_url) lastStatus=rel(j.status_url);
+ const cls=res.status<300?'ok':res.status<500&&res.status!==409&&res.status!==401?'warn':'bad';
+ document.getElementById('stat').innerHTML=`<span class="st ${cls}">${res.status} ${res.statusText||''}</span> &nbsp;${ms} ms`;
+ const rh=['idempotent-replay','retry-after'].filter(k=>res.headers.get(k)).map(k=>`<tr><td>${k}</td><td>${res.headers.get(k)}</td></tr>`).join('');
+ document.getElementById('rh').innerHTML=rh;
+ const pre=document.getElementById('resp'); pre.style.color='#1d2a2c'; pre.textContent=typeof j==='string'?j:JSON.stringify(j,null,2);
+}
+window.pick=pick; window.send=send;
+pick(0).then(()=>{if(!A.secret){document.getElementById('note').innerHTML='<b style="color:#a12a2a">No secrets loaded.</b> Open this page with <code>.\\scripts\\demo-client.ps1</code> after seeding.';}});
+</script></body></html>
