@@ -140,6 +140,8 @@ Then trigger the same 11 calls whichever way suits the audience:
 | PowerShell | `.\scripts\demo-triggers.ps1` | Runs the calls one by one in the terminal, pausing before each (`-Step 5` for one call, `-NoPause` to run straight through) |
 | Postman | import the collection and environment | 12 requests with 16 assertions; Collection Runner runs them all |
 
+The browser page also has **My workflow: paste its URL**: paste the Webhook URL of a workflow you just built and published, pick which company's secret signs it, edit the JSON body and press Send. It strips the host from the URL, so the builder's `localhost:8000` works whatever port the API is published on.
+
 Both scripts pick random ticket numbers by default, so each demo starts fresh (`-N 7001` to choose). The secrets travel to the browser page in the URL fragment, which is never sent to a server.
 
 ## Demo walkthrough (about 15 minutes)
