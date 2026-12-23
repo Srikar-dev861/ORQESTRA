@@ -1,8 +1,17 @@
 # Opens the Signed API client (the trigger page used in the demo video) with the seeded trigger URLs and secrets.
 # Run after every seed (the seed rotates the signing secrets).
-# Usage: .\scripts\demo-client.ps1 [-WebPort 5173] [-N 7001]
+# Usage: .\scripts\demo-client.ps1 [-WebPort 5173] [-N 7001]   (web port defaults to WEB_PORT in .env, else 5173)
 #   -N picks the ticket numbers (T-<N>, T-<N+1>, ...). Use a new N for each demo so runs start fresh.
-param([int]$WebPort = 5173, [int]$N = 0)
+param([int]$WebPort = 0, [int]$N = 0)
+# Ports come from .env (API_PORT, WEB_PORT, MAIL_UI_PORT) unless given on the command line.
+function EnvPort([string]$name, [int]$default) {
+  if (Test-Path .env) {
+    $m = Select-String -Path .env -Pattern "^\s*$name\s*=\s*(\d+)" | Select-Object -First 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+  }
+  return $default
+}
+if (-not $WebPort) { $WebPort = EnvPort 'WEB_PORT' 5173 }
 $file = "apps/api/demo-secrets.json"
 if (-not (Test-Path $file)) {
   Write-Host "No $file. Seed first:" -ForegroundColor Red

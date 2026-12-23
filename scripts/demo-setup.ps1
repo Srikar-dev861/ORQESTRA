@@ -3,10 +3,22 @@
 # Usage (from the repo root, Docker Desktop running):
 #   .\scripts\demo-setup.ps1            # start (builds images the first time) and seed
 #   .\scripts\demo-setup.ps1 -Fresh     # wipe all data first (docker compose down -v), for a clean demo
-#   .\scripts\demo-setup.ps1 -ApiPort 8001 -WebPort 5174   # if you changed API_PORT / WEB_PORT in .env
-param([switch]$Fresh, [switch]$NoBuild, [int]$ApiPort = 8000, [int]$WebPort = 5173)
+#   Ports are read from .env (API_PORT, WEB_PORT, MAIL_UI_PORT); -ApiPort / -WebPort override them.
+param([switch]$Fresh, [switch]$NoBuild, [int]$ApiPort = 0, [int]$WebPort = 0)
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"   # no download progress bar; also much faster on Windows PowerShell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env; Write-Host "Created .env from .env.example" -ForegroundColor Yellow }
+# Ports come from .env (API_PORT, WEB_PORT, MAIL_UI_PORT) unless given on the command line.
+function EnvPort([string]$name, [int]$default) {
+  if (Test-Path .env) {
+    $m = Select-String -Path .env -Pattern "^\s*$name\s*=\s*(\d+)" | Select-Object -First 1
+    if ($m) { return [int]$m.Matches[0].Groups[1].Value }
+  }
+  return $default
+}
+if (-not $ApiPort) { $ApiPort = EnvPort 'API_PORT' 8000 }
+if (-not $WebPort) { $WebPort = EnvPort 'WEB_PORT' 5173 }
+$MailPort = EnvPort 'MAIL_UI_PORT' 8025
 if ($Fresh) { Write-Host "Removing old containers and data..." -ForegroundColor Cyan; docker compose down -v }
 Write-Host "Starting the stack..." -ForegroundColor Cyan
 if ($NoBuild) { docker compose up -d } else { docker compose up --build -d }
@@ -25,9 +37,9 @@ docker compose cp api:/app/demo-secrets.json apps/api/demo-secrets.json
 Write-Host ""
 Write-Host "Ready." -ForegroundColor Green
 Write-Host "  App:            http://localhost:$WebPort   (org acme: admin@acme.test, asha@acme.test, ravi@acme.test)"
-Write-Host "  Emails:         http://localhost:8025"
+Write-Host "  Emails:         http://localhost:$MailPort"
 Write-Host "  Receiver log:   http://localhost:$ApiPort/demo/received"
 Write-Host "Trigger it, pick one:"
-Write-Host "  Browser page:   .\scripts\demo-client.ps1 -WebPort $WebPort"
-Write-Host "  PowerShell:     .\scripts\demo-triggers.ps1 -ApiPort $ApiPort"
+Write-Host "  Browser page:   .\scripts\demo-client.ps1"
+Write-Host "  PowerShell:     .\scripts\demo-triggers.ps1"
 Write-Host "  Postman:        import postman\ORQESTRA.postman_collection.json and postman\ORQESTRA.postman_environment.json"
