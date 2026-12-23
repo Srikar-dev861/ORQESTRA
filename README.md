@@ -118,13 +118,29 @@ Then send one:
 
 ### With Postman
 
-`postman/ORQESTRA.postman_collection.json` holds every demo call, signed by a pre-request script: sync and async triggers, an idempotent replay, a 409 conflict, a wrong secret, a missing signature, the false branch, the parallel deal, a signed status poll, the outbound receiver log and the SSRF block. Build its environment from the current secrets, then import both files and pick **ORQESTRA local**:
+`postman/ORQESTRA.postman_collection.json` holds every demo call, signed by a pre-request script: sync and async triggers, an idempotent replay (checked to return the same run id), a 409 conflict, a wrong secret, a missing signature, the false branch, the parallel deal, a signed status poll, the outbound receiver log and the SSRF block. Build its environment from the current secrets, then import both files and pick **ORQESTRA local**:
 
 ```powershell
 .\scripts\postman-env.ps1          # -Port 8001 if you changed API_PORT; -N 5002 for fresh ticket ids
 ```
 
 The environment file holds the signing secrets, so it is git-ignored. Run the script again after every seed. Outbound calls land in `http://localhost:8000/demo/received` (the last 50 requests the built-in receiver got).
+
+### Demo kit: one setup command, three ways to trigger
+
+```powershell
+.\scripts\demo-setup.ps1 -Fresh     # wipe, start, seed, copy secrets, write the Postman environment
+```
+
+Then trigger the same 11 calls whichever way suits the audience:
+
+| Tool | Command | What it is |
+|---|---|---|
+| Browser | `.\scripts\demo-client.ps1` | Opens `http://localhost:5173/signed-client.html`, a Postman-like page that signs each call in the browser and shows headers, body and response side by side |
+| PowerShell | `.\scripts\demo-triggers.ps1` | Runs the calls one by one in the terminal, pausing before each (`-Step 5` for one call, `-NoPause` to run straight through) |
+| Postman | import the collection and environment | 12 requests with 16 assertions; Collection Runner runs them all |
+
+Both scripts pick random ticket numbers by default, so each demo starts fresh (`-N 7001` to choose). The secrets travel to the browser page in the URL fragment, which is never sent to a server.
 
 ## Demo walkthrough (about 15 minutes)
 
