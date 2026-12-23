@@ -110,7 +110,7 @@ async function pick(i){ cur=i; document.querySelectorAll('.it').forEach(e=>e.cla
  document.getElementById('stat').innerHTML=''; document.getElementById('rh').innerHTML='';
 }
 async function send(){ const r=R[cur]; await showReq(r); // fresh timestamp
- if(r.custom && (!$('cu').value.trim() || customBody()===null)){ document.getElementById('resp').textContent = !$('cu').value.trim() ? 'Paste your trigger URL first.' : 'Fix the body: it must be valid JSON.'; return; }
+ if(r.custom && (!$('cu').value.trim() || customBody()===null)){ document.getElementById('stat').innerHTML=''; document.getElementById('rh').innerHTML=''; document.getElementById('resp').textContent = !$('cu').value.trim() ? 'Paste your trigger URL first.' : 'Fix the body: it must be valid JSON.'; return; }
  const t0=performance.now(); document.getElementById('resp').textContent='…';
  const res=await fetch(prepared.url,{method:r.m,headers:prepared.h,body:r.m==='GET'?undefined:prepared.body});
  const txt=await res.text(); const ms=Math.round(performance.now()-t0);
